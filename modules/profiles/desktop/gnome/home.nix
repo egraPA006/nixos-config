@@ -1,6 +1,14 @@
 { hostname, lib, pinoConfigDir, pkgs, ... }:
 
+let
+  createPdf = pkgs.callPackage ../../../../pkgs/create-pdf.nix { };
+in
 {
+  # Nautilus passes selected local paths as separate arguments.
+  xdg.dataFile."nautilus/scripts/Create PDF".source = pkgs.writeShellScript "create-pdf-nautilus" ''
+    exec ${createPdf}/bin/create-pdf "$@"
+  '';
+
   home.activation = lib.mkIf (hostname == "re-1") (
     let
       singleProfile = pkgs.writeText "single.json" (builtins.toJSON {
