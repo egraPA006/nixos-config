@@ -24,9 +24,9 @@ def populate(config, disk=None, runner=execute):
     def record(name, status):
         results.append((name, status))
 
-    if disk and config["artifacts"]:
+    if disk and config["artifactRestore"]:
         print("\nArtifacts: compare disk and local installers", flush=True)
-        status = runner(["pino", "data", "restore", "artifacts", str(disk)])
+        status = runner([*config["artifactRestore"], str(disk)])
         record("Artifacts", "ready" if status == 0 else "pending" if status == 2 else "failed")
 
     for name, step in config["steps"].items():

@@ -9,13 +9,8 @@
 
   networking.hostName = "la1n";
 
-  pino.user = {
-    name = "egrapa";
-    home = "/home/egrapa";
-  };
-  pino.configDir = "${config.pino.user.home}/nixos-config";
-
-  pino.profiles = {
+  pino = {
+    vpn.connections = [ "mosk" "halos" ];
     musicLite.localDir = "${config.pino.user.home}/music-lite";
   };
 

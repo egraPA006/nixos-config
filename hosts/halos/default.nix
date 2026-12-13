@@ -9,12 +9,6 @@
 
   networking.hostName = "halos";
 
-  pino.user = {
-    name = "vincent";
-    home = "/home/vincent";
-  };
-  pino.configDir = "${config.pino.user.home}/nixos-config";
-
   system.stateVersion = "25.05";
   pino.server = {
     domain = "halos.egrapa.com";

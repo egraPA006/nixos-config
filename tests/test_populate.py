@@ -32,7 +32,7 @@ class PopulateTests(unittest.TestCase):
         return status, calls
 
     def test_pending_app_does_not_block_ready_app(self):
-        config = {"provision": False, "artifacts": False, "steps": {
+        config = {"provision": False, "artifactRestore": [], "steps": {
             "assetto": {"prerequisite": "check-game", "command": ["game-setup"]},
             "music": {"command": ["music-setup"]},
         }}
@@ -44,35 +44,35 @@ class PopulateTests(unittest.TestCase):
         self.assertIn(["game-setup"], calls)
 
     def test_incomplete_import_does_not_block_local_apps_or_provision_secrets(self):
-        config = {"provision": True, "artifacts": True, "steps": {"app": {"command": ["install"]}}}
+        config = {"provision": True, "artifactRestore": ["sync", "restore", "--allow-missing"], "steps": {"app": {"command": ["install"]}}}
         status, calls = self.run_populate(config, {
-            ("pino", "data", "restore", "artifacts", "/disk"): 2,
+            ("sync", "restore", "--allow-missing", "/disk"): 2,
         }, disk=Path("/disk"))
         self.assertEqual(status, 2)
         self.assertNotIn(["pino", "os", "provision"], calls)
         self.assertEqual(calls[-1], ["install"])
 
     def test_server_without_steps_does_not_provision(self):
-        config = {"provision": True, "artifacts": False, "steps": {}}
+        config = {"provision": True, "artifactRestore": [], "steps": {}}
         status, calls = self.run_populate(config, {})
         self.assertEqual((status, calls), (0, []))
 
     def test_missing_mount_prevents_application_writes(self):
-        config = {"provision": False, "artifacts": False, "steps": {
+        config = {"provision": False, "artifactRestore": [], "steps": {
             "app": {"requiredMount": "/data/fast", "command": ["install"]}}}
         with patch.object(populate.os.path, "ismount", return_value=False):
             status, calls = self.run_populate(config, {})
         self.assertEqual((status, calls), (2, []))
 
     def test_graphical_setup_is_pending_in_ssh_session(self):
-        config = {"provision": False, "artifacts": False, "steps": {
+        config = {"provision": False, "artifactRestore": [], "steps": {
             "app": {"requiresSession": True, "command": ["install"]}}}
         with patch.dict(os.environ, {}, clear=True):
             status, calls = self.run_populate(config, {})
         self.assertEqual((status, calls), (2, []))
 
     def test_failed_check_is_not_reported_as_pending(self):
-        config = {"provision": False, "artifacts": False, "steps": {
+        config = {"provision": False, "artifactRestore": [], "steps": {
             "app": {"prerequisite": "broken-check", "command": ["install"]}}}
         status, calls = self.run_populate(config, {("broken-check",): 1})
         self.assertEqual((status, calls), (1, [["broken-check"]]))

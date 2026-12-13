@@ -18,7 +18,6 @@
     ../pino/datasets.nix
     ../pino/populate.nix
     ../pino/bootstrap.nix
-    ../pino/env.nix
     ../pino/top.nix
   ];
 }

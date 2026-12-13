@@ -1,7 +1,7 @@
-{ config, ... }:
+{ ... }:
 
 {
-  home-manager.users.${config.pino.user.name}.programs.git = {
+  programs.git = {
     enable = true;
 
     settings = {

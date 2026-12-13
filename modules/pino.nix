@@ -52,95 +52,19 @@ let
     fishCompletions = "";
   };
 
-  functionName = path:
-    if path == [ ] then "pino_dispatch_root"
-    else "pino_dispatch_${lib.concatStringsSep "__" (map (builtins.replaceStrings [ "-" ] [ "_" ]) path)}";
-
-  commandPath = path:
-    if path == [ ] then "pino" else "pino ${lib.concatStringsSep " " path}";
-
-  printLines = value:
-    lib.concatMapStringsSep "\n" (line: "printf '%s\\n' ${lib.escapeShellArg line}")
-      (lib.splitString "\n" value);
-
-  helpBody = path: node:
-    let
-      names = builtins.attrNames node.commands;
-      usageSuffix = lib.optionalString (node.usage != "") " ${node.usage}";
-      commandLines = lib.concatMapStringsSep "\n" (name:
-        "printf '  %-16s %s\\n' ${lib.escapeShellArg name} ${lib.escapeShellArg node.commands.${name}.description}"
-      ) names;
-    in ''
-      printf 'Usage: %s%s\n' ${lib.escapeShellArg (commandPath path)} ${lib.escapeShellArg usageSuffix}
-      printf '%s\n' ${lib.escapeShellArg node.description}
-      ${lib.optionalString (names != [ ]) ''
-        printf '\nCOMMANDS\n'
-        ${commandLines}
-      ''}
-      ${lib.optionalString (node.helpText != "") ''
-        printf '\n'
-        ${printLines node.helpText}
-      ''}
-      ${lib.optionalString (names != [ ]) ''
-        printf '\nRun %s for command help.\n' ${lib.escapeShellArg "${commandPath path} <command> help"}
-      ''}
-    '';
-
-  generateDispatcher = path: node: delegatedScript: delegatedPath:
-    let
-      names = builtins.attrNames node.commands;
-      function = functionName path;
-      ownScript = node.script;
-      effectiveScript = if ownScript != null then ownScript else delegatedScript;
-      effectivePath = if ownScript != null then path else delegatedPath;
-      childCases = lib.concatMapStringsSep "\n" (name: ''
-        ${lib.escapeShellArg name})
-          shift
-          ${functionName (path ++ [ name ])} "$@"
-          return
-          ;;
-      '') names;
-      delegatedInvocation = lib.optionalString (effectiveScript != null) (
-        if ownScript != null then ownScript
-        else ''
-          set -- ${lib.concatMapStringsSep " " lib.escapeShellArg
-            (lib.drop (builtins.length delegatedPath) path)} "$@"
-          ${effectiveScript}
-        ''
-      );
-      children = lib.concatMapStringsSep "\n" (name:
-        generateDispatcher (path ++ [ name ]) node.commands.${name} effectiveScript effectivePath
-      ) names;
-    in ''
-      ${function}() {
-        local command="''${1:-}"
-        case "$command" in
-          help|-h|--help)
-            shift || true
-            if [ -n "''${1:-}" ]; then
-              echo "${commandPath path}: 'help' must be the final argument" >&2
-              return 1
-            fi
-            ${helpBody path node}
-            ;;
-          ${childCases}
-          "")
-            ${if node.runWithoutArgs && ownScript != null then delegatedInvocation else if names != [ ] || effectiveScript == null then helpBody path node else delegatedInvocation}
-            ;;
-          *)
-            ${if effectiveScript != null && node.usage != "" then delegatedInvocation else ''
-              echo "${commandPath path}: unknown command '$command'" >&2
-              echo "Run '${commandPath path} help' for usage." >&2
-              return 1
-            ''}
-            ;;
-        esac
-      }
-
-      ${children}
-    '';
-
-  dispatcher = generateDispatcher [ ] root null [ ];
+  commandManifest = path: node: {
+    inherit (node) description usage helpText runWithoutArgs;
+    commands = lib.mapAttrs (name: commandManifest (path ++ [ name ])) node.commands;
+    handler = if node.script == null then null else pkgs.writeShellScript
+      "pino-${lib.concatStringsSep "-" path}" ''
+        set -euo pipefail
+        run() {
+          ${node.script}
+        }
+        run "$@"
+      '';
+  };
+  manifest = pkgs.writeText "pino-commands.json" (builtins.toJSON (commandManifest [] root));
 
   completionForNode = path: node:
     let
@@ -178,21 +102,10 @@ let
     '';
   };
 
-  pinoText = ''
-    ${dispatcher}
-    pino_dispatch_root "$@"
-  '';
-
   pino = pkgs.writeShellApplication {
     name = "pino";
     runtimeInputs = with pkgs; [ coreutils gnugrep jq ];
-    text = pinoText;
-    # The generated dispatcher is large enough for ShellCheck to exceed the
-    # memory available on small installation machines. A syntax check catches
-    # broken generation without pulling ShellCheck into every system build.
-    checkPhase = ''
-      ${pkgs.bash}/bin/bash -n "$target"
-    '';
+    text = ''exec ${pkgs.python3}/bin/python3 ${../scripts/pino.py} ${manifest} "$@"'';
   };
 in
 {

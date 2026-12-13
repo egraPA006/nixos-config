@@ -1,15 +1,6 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
-let
-  python3WithGi = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
-  monitorTool   = pkgs.writeScriptBin "monitor" ''
-    #!${python3WithGi}/bin/python3
-    ${builtins.readFile ../../../../scripts/monitor.py}
-  '';
-in
 {
-  home-manager.users.${config.pino.user.name}.imports = [ ./home.nix ];
-
   xdg.portal = {
     enable = true;
     config.common.default = "gnome";
@@ -29,23 +20,8 @@ in
     appindicator
     clipboard-history
     tiling-assistant
-  ]) ++ [ monitorTool ];
+  ]);
 
-  pino.subcommands.desktop.commands.monitor = {
-    description = "Manage display profiles";
-    commands = {
-      list.description = "List saved display profiles";
-      status.description = "Show the current display layout";
-      switch = { description = "Apply a saved display profile"; usage = "<name>"; };
-      save = { description = "Save the current display layout"; usage = "<name>"; };
-      delete = { description = "Delete a saved display profile"; usage = "<name>"; };
-    };
-    helpText = ''
-      Profiles are stored in ~/.config/monitor-profiles/.
-      Set a layout in GNOME Settings → Displays, then: pino desktop monitor save <name>
-    '';
-    script = ''monitor "$@"'';
-  };
 
   environment.gnome.excludePackages = with pkgs; [
     loupe

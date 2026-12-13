@@ -22,8 +22,11 @@ exact_item() {
   local item="$1"
   # bw get item NAME uses a broad search: companion -link/-amnezia records
   # make it ambiguous. Match exactly, ignore trash, and reject duplicates.
-  bw list items --search "$item" \
-    | jq -e --arg name "$item" '
+  if [ "${mode:-}" = export ]; then
+    printf '%s' "$export_items"
+  else
+    bw list items --search "$item"
+  fi | jq -e --arg name "$item" '
       [.[] | select(.name == $name and (.deletedDate == null))]
       | if length == 1 then .[0]
         elif length == 0 then error("No active Bitwarden item with the exact name")
@@ -138,26 +141,13 @@ provision_step() {
   fi
 }
 
-switch_github_remote() {
-  local config_dir="$1" current_remote ssh_remote
-  current_remote="$(git -C "$config_dir" config --local --get remote.origin.url 2>/dev/null)" || return 0
-  if [[ ! "$current_remote" =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(\.git)?$ ]]; then
-    return 0
-  fi
-  ssh_remote="git@github.com:${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
-  if git -C "$config_dir" -c 'core.sshCommand=ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=yes' \
-    ls-remote "$ssh_remote" HEAD >/dev/null 2>&1; then
-    if git -C "$config_dir" remote set-url origin "$ssh_remote" >/dev/null 2>&1; then
-      echo "OK   git origin (HTTPS -> SSH): $ssh_remote"
-      return 0
-    fi
-  fi
-  echo "FAIL git origin (HTTPS -> SSH)" >&2
-  return 1
-}
 
 operation="${1:-}"
-if [ "$operation" = install ] && [ "$#" -eq 1 ]; then
+if [ "$operation" = install-export ] && [ "$#" -eq 1 ]; then
+  mode=export
+  unset export_items
+  export_items="$(cat)"
+elif [ "$operation" = install ] && [ "$#" -eq 1 ]; then
   mode=declared
 elif [ "$operation" = install ] && [ "$#" -ge 3 ]; then
   mode=single
@@ -185,7 +175,7 @@ if [ "$mode" = declared ] && [ "@declaredCount@" -eq 0 ]; then
   exit 0
 fi
 
-if [ -z "${BW_SESSION:-}" ]; then
+if [ "$mode" != export ] && [ -z "${BW_SESSION:-}" ]; then
   vault_status="$(bw status | jq -er '.status')" || {
     echo "Could not read Bitwarden CLI status." >&2
     exit 1
@@ -204,7 +194,7 @@ if [ -z "${BW_SESSION:-}" ]; then
   [ -n "$BW_SESSION" ] || { echo "Bitwarden did not return a session." >&2; exit 1; }
   export BW_SESSION
 fi
-bw sync >/dev/null
+if [ "$mode" != export ]; then bw sync >/dev/null; fi
 
 if [ "$mode" = host ]; then
   # Validate the complete list before sending anything to the server.
@@ -224,10 +214,9 @@ if [ "$mode" = host ]; then
   exit 0
 fi
 
-if [ "$mode" = declared ]; then
+if [ "$mode" = declared ] || [ "$mode" = export ]; then
   failed_items=()
   @declaredSecrets@
-  @afterDeclared@
   if [ "${#failed_items[@]}" -gt 0 ]; then
     printf 'Failed (%d): %s' "${#failed_items[@]}" "${failed_items[0]}" >&2
     for item in "${failed_items[@]:1}"; do printf ', %s' "$item" >&2; done

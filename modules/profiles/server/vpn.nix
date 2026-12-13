@@ -118,6 +118,8 @@ let
   '';
 in
 {
+  imports = [ ./vpn-options.nix ];
+
   pino.provision.secrets = [{
     item = "pino-vpn-server-${config.networking.hostName}";
     target = cfg.configFile;

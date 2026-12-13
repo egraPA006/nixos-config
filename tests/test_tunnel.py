@@ -19,12 +19,12 @@ spec.loader.exec_module(tunnel)
 class TunnelTests(unittest.TestCase):
     def test_rebuild_test_activates_test_not_switch(self):
         source = (ROOT / "modules/pino/os.sh").read_text().replace("@configDir@", "/fixture").replace("@pinoUser@", "fixture").replace("@runuser@", "/unused")
-        prefix = 'id() { printf "1000\\n"; }\nhostname() { printf "test-host\\n"; }\nsudo() { printf "CALL %s\\n" "$*"; }\n'
+        prefix = 'id() { printf "1000\\n"; }\nhostname() { printf "test-host\\n"; }\nnh() { printf "CALL %s\\n" "$*"; }\n'
         result = subprocess.run(["bash", "-c", prefix + source, "pino", "rebuild-test"],
                                 input="y\n", capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("CALL nixos-rebuild test --flake /fixture#test-host", result.stdout)
-        self.assertNotIn("nixos-rebuild switch", result.stdout)
+        self.assertIn("CALL os test /fixture --hostname test-host --ask", result.stdout)
+        self.assertNotIn("CALL os switch", result.stdout)
 
     def test_server_mode_cli_validates_and_dispatches(self):
         with tempfile.TemporaryDirectory() as directory:

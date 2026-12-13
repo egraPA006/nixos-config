@@ -21,10 +21,19 @@ let
   ) secrets + "\n" + lib.concatMapStringsSep "\n" (secret:
     "provision_step ${lib.escapeShellArg secret.item} install_user_note ${lib.escapeShellArg secret.item} ${lib.escapeShellArg secret.target}"
   ) userSecrets;
-  provisionScript = builtins.replaceStrings [ "@declaredCount@" "@declaredSecrets@" "@afterDeclared@" "@configDir@" "@cmp@" ]
-    [ (toString (builtins.length secrets + builtins.length sshKeys + builtins.length userSecrets)) installCommands "" (lib.escapeShellArg config.pino.configDir) "${pkgs.diffutils}/bin/cmp" ]
+  provisionScript = builtins.replaceStrings [ "@declaredCount@" "@declaredSecrets@" "@configDir@" "@cmp@" ]
+    [ (toString (builtins.length secrets + builtins.length sshKeys + builtins.length userSecrets)) installCommands (lib.escapeShellArg config.pino.configDir) "${pkgs.diffutils}/bin/cmp" ]
     (builtins.readFile ./bitwarden.sh);
   provisionSend = pkgs.writeShellScript "pino-provision-send-internal" provisionScript;
+  decryptor = pkgs.fetchFromGitHub {
+    owner = "eliobou";
+    repo = "BitwardenJsonDecrypt";
+    rev = "71328193495b5e633734313b2f9244fc342c5f73";
+    hash = "sha256-e29tq7AJ6A0gFqyBP65LCWSHbjlAQO+SV/k1pWICKLc=";
+  };
+  python = pkgs.python3.withPackages (p: [ p.cryptography p.argon2-cffi ]);
+  names = pkgs.writeText "provision-item-names.json"
+    (builtins.toJSON (map (s: s.item) (secrets ++ userSecrets ++ sshKeys)));
 in
 {
   options.pino.provision.secrets = lib.mkOption {
@@ -54,6 +63,7 @@ in
 
     pino.subcommands.os.commands.provision = {
       description = "Install this host's declared Bitwarden secrets and SSH keys";
+      usage = "[--from-export vault.encrypted.json]";
       helpText = ''
         Store each complete runtime file in a uniquely named Bitwarden Secure Note.
         Pino prompts for Bitwarden login or unlock when needed, syncs before
@@ -62,7 +72,16 @@ in
         key pair declared by active profiles on this host.
         It continues past individual failures and reports them at the end.
       '';
-      script = ''set -- install; ${provisionScript}'';
+      script = ''
+        if [ "$#" -eq 0 ]; then
+          exec ${provisionSend} install
+        elif [ "$#" -eq 2 ] && [ "$1" = --from-export ]; then
+          export PYTHONPATH=${decryptor}
+          exec ${python}/bin/python3 ${../../scripts/provision-export.py} "$2" ${names} ${provisionSend}
+        fi
+        echo "Usage: pino os provision [--from-export vault.encrypted.json]" >&2
+        exit 1
+      '';
     };
   };
 }

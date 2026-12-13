@@ -10,6 +10,11 @@ let
     (builtins.readFile ./os.sh);
 in
 {
+  programs.nh = {
+    enable = true;
+    flake = config.pino.configDir;
+  };
+
   pino.subcommands = {
     os = {
       description = "Install, populate and maintain this machine";

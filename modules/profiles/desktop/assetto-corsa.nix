@@ -1,6 +1,6 @@
 { config, lib, pkgs, ... }:
 let
-  cfg = config.pino.profiles.assettoCorsa;
+  cfg = config.pino.assettoCorsa;
   archiveType = lib.types.submodule {
     options = {
       source = lib.mkOption {
@@ -32,7 +32,9 @@ let
     exec ${pkgs.python3}/bin/python3 ${../../../scripts/assetto-corsa.py} ${manifest} "$@"
   '';
 in {
-  options.pino.profiles.assettoCorsa = {
+  imports = [ ./gaming-full.nix ];
+
+  options.pino.assettoCorsa = {
     gameDir = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -115,14 +117,14 @@ in {
   config = {
     pino.artifacts.assetto-corsa.target = "${cfg.stateDir}/installs";
     pino.populate.steps.assetto-corsa = {
-      command = [ "pino" "desktop" "assetto-corsa" "setup" ];
+      command = [ "${runner}/bin/assetto-corsa-setup" "setup" ];
       requiresSession = true;
       requiredMount = config.pino.artifacts.assetto-corsa.requiredMount;
       prerequisite = ''exec ${runner}/bin/assetto-corsa-setup check'';
     };
     # Defaults belong on individual keys so selecting a filter does not replace
     # the rest of the base preset through the attrsOf option's default priority.
-    pino.profiles.assettoCorsa.videoSettings = lib.mapAttrs (_: lib.mapAttrs (_: lib.mkDefault)) {
+    pino.assettoCorsa.videoSettings = lib.mapAttrs (_: lib.mapAttrs (_: lib.mkDefault)) {
       VIDEO = { ANISOTROPIC = "16"; AASAMPLES = "4"; SHADOW_MAP_SIZE = "2048"; };
       EFFECTS = { MOTION_BLUR = "0"; };
       CUBEMAP = { SIZE = "1024"; FACES_PER_FRAME = "1"; };
@@ -130,6 +132,7 @@ in {
       POST_PROCESS = { ENABLED = "1"; QUALITY = "4"; GLARE = "3"; DOF = "0"; };
     };
     environment.systemPackages = [ runner ];
+    pino.subcommands.desktop.description = "Desktop applications and services";
     pino.subcommands.desktop.commands.assetto-corsa = {
       description = "Content Manager, CSP and declared mods for the Steam game";
       commands = {

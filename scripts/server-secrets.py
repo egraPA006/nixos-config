@@ -252,7 +252,7 @@ def rotate_bitwarden(host, scope, vault, repair=False):
         print("All Telegram users need their new connection URI after deployment.")
     if scope == "xray":
         print("All Xray users need their updated client configuration after deployment.")
-    print("Run pino host provision to apply the server secrets.")
+    print("Run pino os provision on the server to apply its secrets.")
 
 
 def deploy_rotation(host, vault):
@@ -261,7 +261,7 @@ def deploy_rotation(host, vault):
         raise ValueError("Server provisioner is unavailable")
     result = subprocess.run([sender, "host", host], env=vault.env)
     if result.returncode:
-        raise ValueError(f"Server provisioning failed; Bitwarden was already updated. Retry with pino host provision {host}, not rotation")
+        raise ValueError(f"Server provisioning failed; Bitwarden was already updated. Retry with pino host {host} os provision, not rotation")
 
 
 def prepare_bitwarden(host, vault):

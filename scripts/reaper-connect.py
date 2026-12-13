@@ -71,12 +71,71 @@ def apply(additions, removals, run=subprocess.run):
         run(["pw-link", "-d", str(link)], check=True)
 
 
+def auto_plan(graph, routes):
+    try:
+        return plan(graph, routes)
+    except ValueError:
+        # A disconnected interface removes its ports. Follow WirePlumber's
+        # current default sink for playback until the complete route returns.
+        metadata = next((o for o in graph if o["type"] == "PipeWire:Interface:Metadata"
+                         and o.get("props", {}).get("metadata.name") == "default"), {})
+        sink = next((m["value"] for m in metadata.get("metadata", [])
+                     if m.get("subject") == 0 and m.get("key") == "default.audio.sink"), {})
+        if isinstance(sink, str):
+            sink = json.loads(sink)
+        if not sink or not sink.get("name"):
+            return [], []
+        playback = [dict(route, input=sink["name"] + ":" + route["input"].rsplit(":", 1)[1])
+                    for route in routes if route["replace"] == "output"]
+        return plan(graph, playback)
+
+
+def watch(routes):
+    # pw-dump emits one JSON array per graph change. Register the monitor
+    # before reading the initial state so hotplug events cannot be missed.
+    with subprocess.Popen(["pw-dump", "--monitor", "--no-colors"],
+                          stdout=subprocess.PIPE, text=True) as events:
+        watched = set()
+        batch = []
+        for line in events.stdout:
+            batch.append(line)
+            if line.rstrip() != "]":
+                continue
+            updates = json.loads("".join(batch))
+            batch.clear()
+            changed = False
+            for update in updates:
+                obj_id = update["id"]
+                if update.get("type", "").rsplit(":", 1)[-1] in ("Node", "Port", "Link", "Metadata"):
+                    watched.add(obj_id)
+                    changed = True
+                elif obj_id in watched:
+                    changed = True
+                    if update.get("info") is None:
+                        watched.discard(obj_id)
+            if not changed:
+                continue
+            graph = json.loads(subprocess.check_output(["pw-dump"], text=True))
+            if not any(o.get("info", {}).get("props", {}).get("node.name") == "REAPER"
+                       for o in graph if o["type"] == "PipeWire:Interface:Node"):
+                continue
+            try:
+                apply(*auto_plan(graph, routes))
+            except (ValueError, subprocess.CalledProcessError):
+                # Ports may still be appearing or may disappear mid-update.
+                continue
+    return events.wait() or 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--watch", action="store_true")
     args = parser.parse_args()
     routes = json.loads(Path(args.config).read_text())
+    if args.watch:
+        sys.exit(watch(routes))
     graph = json.loads(subprocess.run(["pw-dump"], check=True, capture_output=True, text=True).stdout)
     additions, removals = plan(graph, routes)
     for output, target in additions:

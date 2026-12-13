@@ -38,8 +38,7 @@
         script = ''
           BOOTSTRAP_CONFIG_DIR=${lib.escapeShellArg config.pino.configDir}
           BOOTSTRAP_REPOSITORY=https://github.com/egraPA006/nixos-config.git
-          export PINO_PROVISION_SEND=${pinoProvisionSend}
-          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.bitwarden-cli pkgs.jq ]}:"$PATH"
+          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.jq ]}:"$PATH"
           set -- install "$@"
           ${builtins.readFile ./bootstrap.sh}
         '';
@@ -50,19 +49,9 @@
         script = ''
           BOOTSTRAP_CONFIG_DIR=${lib.escapeShellArg config.pino.configDir}
           BOOTSTRAP_REPOSITORY=https://github.com/egraPA006/nixos-config.git
-          export PINO_PROVISION_SEND=${pinoProvisionSend}
-          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.bitwarden-cli pkgs.jq ]}:"$PATH"
+          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.jq ]}:"$PATH"
           set -- rescue "$@"
           ${builtins.readFile ./bootstrap.sh}
-        '';
-      };
-      provision = {
-        description = "Provision a configured server from Bitwarden over SSH";
-        usage = "<mosk|halos> [user@address]";
-        script = ''
-          export PINO_PROVISION_SEND=${pinoProvisionSend}
-          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.bitwarden-cli pkgs.jq ]}:"$PATH"
-          exec ${pinoProvisionSend} host "$@"
         '';
       };
     };

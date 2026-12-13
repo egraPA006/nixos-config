@@ -1,7 +1,7 @@
-{ config, lib, pkgs, ... }:
+{ pinoUser, pinoConfigDir, lib, pkgs, ... }:
 
 {
-  home-manager.users.${config.pino.user.name}.programs.codex = {
+  programs.codex = {
     enable = true;
     mutableSettings = true;
 
@@ -30,15 +30,15 @@
       };
 
       projects = {
-        "${config.pino.user.home}/Projects/prog/evalution" = {
+        "${pinoUser.home}/Projects/prog/evalution" = {
           trust_level = "trusted";
         };
 
-        "${config.pino.user.home}/prog/nvim-config" = {
+        "${pinoUser.home}/prog/nvim-config" = {
           trust_level = "trusted";
         };
 
-        "${config.pino.configDir}" = {
+        ${pinoConfigDir} = {
           trust_level = "trusted";
         };
       };

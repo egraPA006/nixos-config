@@ -2,6 +2,11 @@
   description = "Pino NixOS configurations";
 
   inputs = {
+    den.url = "github:denful/den";
+    wrappers = {
+      url = "github:nix-community/nix-wrapper-modules";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs-openrgb.url = "github:NixOS/nixpkgs/148bab9c1c3c53136ecb44a6ea356a0ed5b39b06";
     home-manager = {
@@ -11,7 +16,7 @@
     nixos-images.url = "github:nix-community/nixos-images";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-openrgb, home-manager, nixos-images, ... }:
+  outputs = inputs@{ self, nixpkgs, nixpkgs-openrgb, nixos-images, ... }:
   let
     pkgs = nixpkgs.legacyPackages.x86_64-linux;
 
@@ -30,17 +35,27 @@
       };
     };
 
-    mkHost = name: extraModules: nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      specialArgs.activeProfiles = import (./hosts + "/${name}/active-profiles.nix");
+    hostConfigurations = (nixpkgs.lib.evalModules {
+      specialArgs = { inherit inputs; };
       modules = [
-        home-manager.nixosModules.home-manager
-      ] ++ extraModules ++ [ (./hosts + "/${name}") ];
-    };
-    re1 = mkHost "re-1" [
-      { nixpkgs.overlays = [ overlays.neural-amp-modeler-lv2-0_2_0 ]; }
-      { services.hardware.openrgb.package = nixpkgs-openrgb.legacyPackages.x86_64-linux.openrgb; }
-    ];
+        inputs.den.flakeModule
+        ./modules/profiles/aspects.nix
+        ./hosts/re-1/aspect.nix
+        ./hosts/la1n/aspect.nix
+        ./hosts/mosk/aspect.nix
+        ./hosts/halos/aspect.nix
+        {
+          den.schema.host.includes = [{
+            nixos._module.args.wrapperLib = inputs.wrappers.lib;
+          }];
+          den.aspects.workstation.nixos.nixpkgs.overlays = [
+            overlays.neural-amp-modeler-lv2-0_2_0
+          ];
+          den.aspects.re-1.nixos.services.hardware.openrgb.package =
+            nixpkgs-openrgb.legacyPackages.x86_64-linux.openrgb;
+        }
+      ];
+    }).config.flake.nixosConfigurations;
   in {
     packages.x86_64-linux.clashmi = pkgs.callPackage ./pkgs/clashmi.nix { };
     packages.x86_64-linux.server-secrets = pkgs.writeShellApplication {
@@ -118,17 +133,10 @@
       ];
     };
 
-    nixosConfigurations = {
-      re-1 = re1;
-      la1n = mkHost "la1n" [
-        { nixpkgs.overlays = [ overlays.neural-amp-modeler-lv2-0_2_0 ]; }
-      ];
-      mosk = mkHost "mosk" [ ];
-      halos = mkHost "halos" [ ];
-    };
+    nixosConfigurations = hostConfigurations;
 
     checks.x86_64-linux = {
-      re-1 = re1.config.system.build.toplevel;
+      re-1 = hostConfigurations.re-1.config.system.build.toplevel;
       la1n = self.nixosConfigurations.la1n.config.system.build.toplevel;
       mosk = self.nixosConfigurations.mosk.config.system.build.toplevel;
       halos = self.nixosConfigurations.halos.config.system.build.toplevel;

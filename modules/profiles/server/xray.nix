@@ -3,7 +3,7 @@ let
   cfg = config.pino.server.xray;
   domain = if cfg.domain == null then "invalid.local" else cfg.domain;
 in {
-  imports = [ (import ./proxy-service.nix {
+  imports = [ ./xray-options.nix (import ./proxy-service.nix {
     inherit config lib pkgs;
     name = "xray";
     package = pkgs.xray;

@@ -53,7 +53,7 @@ guard_restore() {
   local vpn
   if vpn="$(active_connection 2>/dev/null)"; then
     guard_apply "$vpn"
-  else
+  elif ! sudo test -e "$marker"; then
     guard_clear
   fi
 }
@@ -76,13 +76,17 @@ wifi_interface() {
 }
 
 share_stop() {
-  nmcli connection down "$VPN_SHARE_CONNECTION" >/dev/null 2>&1 || true
-  sudo nft delete table inet "$share_table" 2>/dev/null || true
+  local active_profiles
+  active_profiles="$(nmcli -g NAME connection show --active)" || return 1
+  if grep -Fxq -- "$VPN_SHARE_CONNECTION" <<< "$active_profiles"; then
+    nmcli connection down "$VPN_SHARE_CONNECTION" >/dev/null || return 1
+  fi
+  sudo nft -f - <<< "destroy table inet $share_table" || return 1
   if sudo test -f "$share_state/ip_forward"; then
     previous="$(sudo cat "$share_state/ip_forward")"
     [[ "$previous" =~ ^[01]$ ]] && sudo sysctl -w "net.ipv4.ip_forward=$previous" >/dev/null
   fi
-  sudo rm -f "$share_state/ip_forward"
+  sudo rm -f "$share_state/ip_forward" "$share_state/wifi"
   sudo rmdir "$share_state" 2>/dev/null || true
   guard_restore
 }
@@ -99,11 +103,15 @@ share_start() {
     return 1
   }
 
+  [ "$(nmcli -g ipv4.method connection show "$VPN_SHARE_CONNECTION")" = shared ] || {
+    echo "The hotspot needs NetworkManager IPv4 method shared for ordinary Internet after VPN disconnect." >&2
+    return 1
+  }
   share_stop
-  guard_clear
   previous="$(sysctl -n net.ipv4.ip_forward)"
   sudo install -d -m 0700 "$share_state"
   printf '%s\n' "$previous" | sudo tee "$share_state/ip_forward" >/dev/null
+  printf '%s\n' "$wifi" | sudo tee "$share_state/wifi" >/dev/null
   sudo nft -f - <<EOF
 table inet $share_table {
   chain forward {
@@ -119,6 +127,7 @@ table inet $share_table {
   }
 }
 EOF
+  guard_apply "$vpn"
   sudo sysctl -w net.ipv4.ip_forward=1 >/dev/null
   if ! nmcli connection up "$VPN_SHARE_CONNECTION" ifname "$wifi"; then
     share_stop
@@ -191,7 +200,6 @@ case "${1:-}" in
   disconnect)
     name="${2:-all}"
     proxy_off
-    share_stop
     if [ "$name" = all ]; then
       sudo "$PINO_TUNNEL" disconnect
       sudo rm -f "$marker"
@@ -202,6 +210,11 @@ case "${1:-}" in
       selected="$(sudo cat "$marker" 2>/dev/null || true)"
       [ "$selected" != "$name" ] || sudo rm -f "$marker"
       sudo systemctl stop "amneziawg@$name.service"
+    fi
+    if ! sudo test -e "$marker"; then
+      # NetworkManager keeps the AP and supplies ordinary shared-mode NAT.
+      # Release the VPN-only forwarding policy only on explicit disconnect.
+      sudo nft -f - <<< "destroy table inet $share_table"
     fi
     guard_restore
     ;;

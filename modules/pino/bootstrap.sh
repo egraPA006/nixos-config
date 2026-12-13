@@ -36,14 +36,6 @@ read -r private_type private_data _ <<< "$private_public"
   echo "Public and private identity files do not match." >&2
   exit 1
 }
-if [ -z "${BW_SESSION:-}" ]; then
-  echo "Unlocking Bitwarden..." >&2
-  BW_SESSION="$(bw unlock --raw)" || {
-    echo "Bitwarden CLI is not logged in. Run 'bw login' once, then retry." >&2
-    exit 1
-  }
-  export BW_SESSION
-fi
 
 address="${initial_target#*@}"
 final_user="$(nix eval --raw "path:$BOOTSTRAP_CONFIG_DIR#nixosConfigurations.$host.config.pino.user.name")"
@@ -78,17 +70,8 @@ scp_options=(
 ssh_to() { ssh "${ssh_options[@]}" "$@"; }
 scp_to() { scp "${scp_options[@]}" "$@"; }
 
-check_note() {
-  local item="$1"
-  bw list items --search "$item" \
-    | jq -e --arg name "$item" '[.[] | select(.name == $name and .deletedDate == null and .type == 2 and (.notes | type == "string") and (.notes | length > 0))] | length == 1' \
-      >/dev/null || {
-        echo "Missing non-empty Bitwarden Secure Note: $item" >&2
-        exit 1
-      }
-}
 
-echo "Checking GitHub state and Bitwarden items before touching $initial_target..."
+echo "Checking GitHub state before touching $initial_target..."
 [ -z "$(git -C "$BOOTSTRAP_CONFIG_DIR" status --porcelain)" ] || {
   echo "Configuration checkout has uncommitted files; commit and push first." >&2
   exit 1
@@ -99,10 +82,6 @@ git -C "$BOOTSTRAP_CONFIG_DIR" fetch origin main
   echo "Local HEAD is not the pushed origin/main." >&2
   exit 1
 }
-bw sync >/dev/null
-provision_manifest="$(nix eval --json "path:$BOOTSTRAP_CONFIG_DIR#nixosConfigurations.$host.config.pino.provision.secrets")"
-mapfile -t provision_items < <(jq -r '.[].item' <<< "$provision_manifest")
-for item in "${provision_items[@]}"; do check_note "$item"; done
 
 echo "Connecting to $initial_target. Verify the new VPS host fingerprint when prompted."
 remote_uid="$(ssh_to "$initial_target" 'id -u')"
@@ -257,21 +236,14 @@ done
   exit 1
 }
 
-echo "Provisioning enabled services from Bitwarden..."
-export PINO_SSH_IDENTITY_FILE="$private_key"
-export PINO_SSH_KNOWN_HOSTS_FILE="$known_hosts"
-while IFS= read -r declaration; do
-  item="$(jq -r '.item' <<< "$declaration")"
-  target="$(jq -r '.target' <<< "$declaration")"
-  mapfile -t units < <(jq -r '.units[]' <<< "$declaration")
-  "${PINO_PROVISION_SEND:?internal sender not configured}" send "$item" "$final_target" "$target" "${units[@]}"
-done < <(jq -c '.[]' <<< "$provision_manifest")
 
 echo "Restoring Git metadata on the installed server..."
 if ! ssh_to "$final_target" \
   "cd ~/nixos-config && test ! -e .git && git init --initial-branch=main && git remote add origin '$BOOTSTRAP_REPOSITORY' && git fetch origin main && git reset --mixed '$install_revision' && git branch --set-upstream-to=origin/main main"; then
-  echo 'Services were provisioned, but Git metadata setup failed; repair the server checkout before using git pull.' >&2
+  echo 'Installation completed, but Git metadata setup failed; repair the server checkout before using git pull.' >&2
   exit 1
 fi
+echo "Provisioning with the installed server's Bitwarden session..."
+ssh_to -t "$final_target" /run/current-system/sw/bin/pino os provision
 ssh_to "$final_target" '/run/current-system/sw/bin/pino server status'
 echo "$host installation and provisioning complete at $address."

@@ -15,23 +15,22 @@ changes and asks before applying them; backups have no version history.
 
 ## CLI layout
 
-- `pino os`: rebuild/update, generations, packages, profiles, populate and diagnostics.
+- `pino os`: rebuild/update, generations, populate and diagnostics.
   `rebuild-test` activates temporarily; `provision` installs local Bitwarden credentials.
+- `pino monitor single|dual` (re-1): select HP alone or HP plus the Samsung TV.
+- `pino music`: launch REAPER on re-1, run NAM with a saved model on la1n, or adjust latency.
+- `pino torrent add <magnet>` (re-1): start Transmission on demand and use its configured download directory.
 - `pino data`: backup and restore using an unlocked disk.
 - `pino host`: list configured hosts; `pino host <host> ...` executes Pino over SSH.
-- `pino desktop` / `pino server`: profile-specific application/service commands.
+- `pino desktop` / `pino server`: application and service commands.
 - `pino vpn`: client connections, WiFi sharing and client creation.
-- `pino os env`: named local and declarative package environments.
 
 Use `help`, `--help` or `-h` at a command node. Unknown commands and extra arguments
 on no-argument commands are rejected. Legacy command paths are not supported.
 
-Profile enable only rebuilds; `pino os populate` handles application setup using
-the same declared prerequisites on first installation and later profile changes.
-Profile disable retains data; only explicit, confirmed `profile purge` cleans it.
+After changing a host's aspects and rebuilding, run `pino os populate` for application setup. Removing an aspect keeps downloaded files, Wine prefixes and application data.
 
-Server services are enabled declaratively by the host's active profiles and
-NixOS modules. Pino exposes inspection commands, not duplicate service
+Server services are declared by each host. Pino exposes inspection commands, not duplicate service
 start/stop/restart wrappers. Change the configuration and rebuild for persistent
 changes; provisioning restarts affected services after credential updates.
 Use ordinary `sudo systemctl restart <unit>` for one-off troubleshooting.
@@ -96,7 +95,7 @@ secrets and hidden connection links for all users. Reinstall or distribute clien
 configurations after provisioning. `all` performs these operations sequentially;
 if one fails, inspect the records before retrying. SSH keys are not rotated.
 `pino host rotate` provisions the server and restarts the declared services.
-If deployment fails after rotation, retry with `pino host provision mosk`
+If deployment fails after rotation, retry with `pino host mosk os provision`
 without rotating the credentials again.
 
 Do not run preparation/rotation concurrently:
@@ -149,14 +148,14 @@ pino host rescue mosk root@egrapa.com ~/.ssh/mosk.pub
 
 Replace the user and address with those of the new server and verify its SSH
 fingerprint. The matching private key must be beside the public key. The local
-checkout must be clean and match the pushed `origin/main`; required Bitwarden
-notes are checked before installation. The installer needs BIOS boot and
+checkout must be clean and match the pushed `origin/main`. The installer
+needs BIOS boot and
 `/dev/vda`, which is erased only after the explicit `erase mosk` confirmation.
-It provisions the new server from the desktop's Bitwarden session after reboot.
+It provisions the new server by opening a Bitwarden session on the installed host after reboot.
 If generated hardware differs, the installed server uses it but no Git commit
 or push is made: review and copy its `hosts/mosk/hardware.nix` into the checkout.
 
-To retry provisioning without reinstalling, run `pino host provision mosk`, or
+To retry provisioning without reinstalling, run `pino host mosk os provision`, or
 log in to Bitwarden CLI on the server and run `pino os provision` there. Manual
 installation from the installer console remains available below.
 
@@ -298,12 +297,12 @@ LUKS passwords are entered during installation/unlock, not fetched from the vaul
 Server VPN/Galene notes are provisioned on the servers, not onto this desktop.
 
 For a *second concurrently used computer*, create `hosts/<new-name>/` and a
-matching `mkHost` entry in `flake.nix`. Reuse the profile list and application
+new aspect module imported by `flake.nix`. Reuse the includes and application
 declarations, but supply its own `networking.hostName`, hardware, storage, GPU
 module and WiFi interface. The current re-1 application overrides are in
 `hosts/re-1/default.nix`, `music-full-fabfilter.nix`, and `assetto-corsa.nix`:
 copy/adapt those declarations too if the same plugins and mods are wanted.
-Copying only `active-profiles.nix` does not copy the host's plugin/mod selections.
+Copying only the host’s Den includes does not copy the host's plugin/mod selections.
 Keep the needed package overlays from the re-1 flake entry as well.
 
 Do not import the complete re-1 host into the new host: it fixes its hostname,
@@ -350,22 +349,28 @@ sudo scripts/server-stage.sh mosk /dev/vda
 All partition commands are destructive and require typing a host-specific
 confirmation. `repair` is not destructive to filesystems.
 
-## Profiles
+## Editing a host
 
-Enabled profiles are plain lists in `hosts/<host>/active-profiles.nix`.
+Choose components in `hosts/<host>/aspect.nix` and set their options in
+`hosts/<host>/default.nix`. For example, including `guitar-pro` makes
+`pino.guitarPro.winePrefix` available. Removing the include also removes
+its options, so Nix catches leftover settings when evaluating the host.
+The GNOME aspect delivers system settings and Home Manager settings together.
+
+VS Code uses nixd with the local host’s option tree. To edit a different
+host, override `nix.serverSettings.nixd.options.nixos.expr` in the workspace
+with an expression selecting that host’s `nixosConfigurations.<name>.options`.
 
 ```bash
-pino os profile list
-pino os profile enable server-web
-pino os profile disable torrent
-pino os provision
+nix flake check --no-build
+pino os rebuild
 ```
 
-The profile catalog in `modules/profiles/default.nix` exposes user-facing roles;
-small implementation modules are composed inside them. `pino os profile list`
-shows their purpose.
+Modules register runtime actions under `pino.subcommands`. Each command
+contributes its description and handler; Pino generates help and Fish
+completions from that declaration. See `modules/profiles/desktop/torrent.nix`.
 
-Desktop profiles are:
+Desktop components include:
 
 - `workstation`: desktop applications, audio, and Bluetooth;
 - `gnome`: GNOME desktop environment;
@@ -373,7 +378,7 @@ Desktop profiles are:
 - `latex`: full TeX Live with BibTeX/Biber and LaTeX Workshop when VS Code is enabled;
 - `vpn-client`: named AmneziaWG connections and explicit WiFi sharing;
 - `gaming-lite` / `gaming-full`;
-- `music-lite` / `music-full`;
+- `music-lite` / `music-full`, plus independent `guitar-pro`;
 - `torrent`.
 
 `assetto-corsa` (requires `gaming-full`) includes declarative Content Manager and ZIP mods for the
@@ -381,10 +386,11 @@ Steam-installed Assetto Corsa. It discovers the game in native Steam libraries,
 including secondary SSD/HDD libraries. Steam still owns and installs the game.
 
 ```bash
-pino os profile enable assetto-corsa
+# Include "gaming-full" and "assetto-corsa" in the host's aspect includes.
+pino os rebuild
 ```
 
-Enabling the profile rebuilds the system. Run `pino os populate` afterwards to
+Run `pino os populate` afterwards to
 check prerequisites and set up the game. Repeat populate after completing any
 requested manual actions; ordinary rebuilds preserve manual in-game changes.
 Disabling this profile preserves Steam's game, mods and saves.
@@ -449,7 +455,7 @@ On `re-1`, archive declarations live in `hosts/re-1/assetto-corsa.nix`.
 Back up `/data/fast/assetto-corsa`: `installs/` holds source archives (including
 downloaded public archives), and `backups/` holds replaced files with a
 `changes.jsonl` log. This directory is retained when disabling gaming-full.
-`apply` and `deps` check `pino.profiles.assettoCorsa.winetricks` against the
+`apply` and `deps` check `pino.assettoCorsa.winetricks` against the
 game's `winetricks.log`, installing only missing components. The default fixes
 are `dotnet48`, `d3dcompiler_47`, `d3dx11_43`, then `win10`. These match the
 manual fix recorded on `re-1` and the bundled GE-Proton game fix. After a
@@ -469,7 +475,7 @@ Declare paid archives as **string paths**, never Nix path literals, to keep
 their contents out of Git and the Nix store. For example:
 
 ```nix
-pino.profiles.assettoCorsa.mods = [ {
+pino.assettoCorsa.mods = [ {
   source = "/data/fast/assetto-corsa/installs/my-track.zip";
   sha256 = "<64-character hex digest from sha256sum>";
   stripPrefix = "release"; # optional enclosing directory inside the ZIP
@@ -482,7 +488,7 @@ subscriptions. Check each release's compatibility and archive layout before
 declaring it. No Patreon credentials or CM activation keys belong in Nix;
 activate CM once in its interface using your key from Bitwarden.
 
-`pino.profiles.assettoCorsa.launchOptions` defaults to
+`pino.assettoCorsa.launchOptions` defaults to
 `PROTON_ENABLE_WAYLAND=0 WINE_DBGHELP_OLD_PDB=1 WINEDLLOVERRIDES="dwrite=n,b" %command%`.
 This keeps CM's keyboard input working through XWayland. `apply` sets it
 automatically; `launch-options` restores just this setting without reinstalling
@@ -494,12 +500,7 @@ Game starter** to **AppID**, and disable window transparency if tooltips are
 black. The `re-1` declaration selects Pure LCS and the `pureLinear` filter.
 For changing weather in Quick Drive, select Pure and configure Pure Planner.
 
-The `latex` profile is optional and independent of `development`. After rebuilding
-once to register the new profile, enable it with:
-
-```bash
-pino os profile enable latex
-```
+The `latex` profile is optional and independent of `development`. Add it to the host's aspect includes and rebuild.
 
 It installs the full TeX Live distribution (several GB), including `latexmk`,
 pdfLaTeX, XeLaTeX, LuaLaTeX, BibTeX and Biber. With `development` enabled,
@@ -516,21 +517,20 @@ style required by the university template.
 
 The current host assignments are:
 
-- `la1n`: workstation, GNOME, development, VPN client, light gaming, and light music;
+- `la1n`: workstation, GNOME, development, VPN client, light gaming, light music, and Guitar Pro;
 - `re-1`: workstation, GNOME, development, VPN client, full gaming, Assetto Corsa, torrent, full music, Guitar Pro, and LaTeX;
 - `mosk`: VPN server, static website, Galene, Xray/XHTTP and telemt/FakeTLS;
 - `halos`: AmneziaWG, Xray/XHTTP, telemt and a static HTTPS landing page; no Galene.
 
 `music-full` is enabled on `re-1`. Its installers live under
-`/data/fast/music-full/installs`; `pino desktop music-full plugins apply` installs
-the declared set and prepares Wine/yabridge. `plugins install <name|path>` runs
-one installer; `plugins sync` runs yabridge separately.
+`/data/fast/music-full/installs`. Run `pino os populate` after restoring installers.
+It prepares Wine, applies the declared plugins, then synchronizes yabridge.
 
 Declared plugins can run a Bash `postInstall` hook, for example to install a
 preset for your own plugin (illustrative configuration, not enabled by default):
 
 ```nix
-pino.profiles.musicFull.windowsPlugins."Example-NAM" = {
+pino.musicFull.windowsPlugins."Example-NAM" = {
   installer = "Example-NAM/setup.exe";
   postInstall = ''
     install -Dm644 "$INSTALLER_DIR/presets/Clean.nam" \
@@ -544,61 +544,36 @@ installer's directory, or the source directory for `method = "link"`) and
 `PLUGIN_NAME`. Hooks are native Bash scripts, not network-isolated Wine
 installers. Use explicit store paths for additional tools. A failed hook fails
 the installation without writing its success stamp; it does not roll back files.
-Changing the hook reruns installation on the next `plugins apply`. An unchanged
-installation skips the hook unless `--force` is given. Link hooks run on every
-apply, like the links themselves. Hooks must therefore be safe to repeat.
-The top-level commands are `reaper`, `connect`, `quantum`, `status` and `plugins`.
+Changing the hook reruns installation on the next populate. Unchanged installations
+use their saved stamps. Link hooks run on each populate and must be repeatable.
 
-For a Scarlett Solo guitar session, select JACK in REAPER's Audio Device preferences
-and enable at least two inputs and outputs, then run:
+Select JACK with two inputs and outputs in REAPER. Choose mono Input 2 on
+the guitar track and enable record monitoring. The user service listens for
+PipeWire graph changes and connects the Scarlett Solo guitar input and stereo
+outputs. With the interface unplugged, REAPER follows the default stereo sink.
 
 ```bash
-pino desktop music-full connect --dry-run
-pino desktop music-full connect
-pino desktop music-full quantum 64
-pino desktop music-full quantum 128
-pino desktop music-full quantum auto
+pino music reaper
+pino music latency 64
+pino music latency auto
+# On the laptop, load a model from its configured amps directory:
+pino music nam Clean
 ```
 
-`connect` routes Focusrite `alsa_input.hw_USB_0:capture_AUX1` to REAPER input 2, and REAPER outputs 1/2 to
-Focusrite left/right. On the guitar track select mono Input 2 and enable record
-monitoring. The command disconnects all other REAPER audio inputs and replaces
-conflicting output links, preserving MIDI and other applications' connections.
-Rerun it after reopening REAPER or
-reconnecting the interface; qpwgraph is installed for visual inspection.
-Port patterns are configurable in `pino.profiles.musicFull.connections`.
+Port patterns are configurable in `pino.musicFull.connections`.
+
+On re-1, opening REAPER from the desktop or with `pino music reaper`
+starts the TwelveTake Lua bridge. Codex launches its matching MCP server
+on demand. After applying the configuration, reopen REAPER and start a fresh
+Codex session. Ask for the track count in the open project to check the connection.
 
 The music profiles default to 128 samples at 48 kHz, configurable with
-`pino.profiles.music.quantum`. The quantum command changes the entire running
+`pino.music.quantum`. The quantum command changes the entire running
 PipeWire graph without restarting it; `auto` releases the forced value.
 Use 64 for lower latency if the current project runs without xruns, or 128/256
-for more processing headroom. `pino desktop music-full quantum` shows current settings.
+for more processing headroom. `pino music latency` shows current settings.
 
-`pino os profile disable <name>` rebuilds while preserving all application data.
-Use `pino os profile purge <name>` to review and confirm deletion. Purge disables
-the profile, rebuilds the system and then deletes that
-profile's declared mutable state. This includes settings, caches and application
-data: `music-full` removes its Wine prefixes, installed plugins, installation
-stamps, yabridge files and REAPER settings; `torrent` removes downloads and
-Transmission state; gaming profiles remove their game libraries and settings.
-Desktop and development profiles also remove their application profiles,
-extensions and sessions. Server profiles remove their service state and
-provisioned service credentials.
-
-Original installation artifacts under the music-full and Guitar Pro `installs`
-directories are retained, including the replacement Guitar Pro EXE and saved
-libraries used by linked plugins. Shared data is retained while another enabled
-profile owns it (for example Steam, audio settings, or Caddy used by Galene).
-Ownership and cleanup paths are declared in `modules/profiles/cleanup.nix`.
-
-Close the affected applications first. Log out of GNOME and use a TTY to disable
-the GNOME profile. Cleanup only runs after a successful rebuild; if it fails or
-is interrupted, rerun the same purge command to finish. A system rollback
-does not restore deleted application data. Nix generations/store objects,
-shared system logs and files outside the declared application directories are
-not erased by this command.
-
-Server profiles are:
+Server components include:
 
 - `server-vpn`: AmneziaWG server;
 - `server-web`: static Caddy site;
@@ -889,7 +864,7 @@ before writing it. The private keys stay on local disk in plaintext, protected
 by Unix file permissions and any disk encryption; using them no longer needs
 Bitwarden Desktop or its SSH Agent.
 
-Install every file declared by active profiles on the current host:
+Install every file declared by components on the current host:
 
 ```bash
 pino os provision
@@ -902,7 +877,7 @@ installing the hotspot file, run
 `sudo nmcli connection reload`. Server VPN and Galene profiles declare their
 service restarts. Missing or invalid Bitwarden items are reported at the end;
 other items still install, and the command exits with an error after the full
-run. Rebuild after changing the active profile list so the command uses the new
+run. Rebuild after changing the host's aspect includes so the command uses the new
 declarations.
 
 `pino os provision` installs all declared local records. Run the same command
@@ -921,6 +896,14 @@ Chromium extension's timeout and PIN separately in its Account security
 settings. Bitwarden stores these settings locally; Nix does not provision them.
 
 ## VPN modes
+
+Desktop AWG connections are listed in each host's `pino.vpn.connections`.
+Use a full-tunnel profile for Internet access through the VPN. While connected,
+the host blocks ordinary Internet traffic outside the tunnel. With sharing
+enabled, an unexpected loss keeps the AP up and blocks client Internet traffic.
+Explicit `pino vpn disconnect` releases the guard and keeps the AP in NetworkManager
+IPv4 shared mode. Use `pino vpn share stop` to turn the AP off.
+
 
 Mosk and Halos start in `private` mode. The selected mode survives reboots:
 
@@ -995,13 +978,16 @@ before final confirmation. `--dry-run` never prompts or writes; with no explicit
 mode it previews update. Empty directory creation/removal is included in the plan.
 
 Bitwarden backup writes `pino/bitwarden/vault.encrypted.json`. It synchronizes the
-vault and asks for a separate export password through the CLI's hidden prompt;
-the password never appears in process arguments. It validates a portable
+vault and asks for an export password through the CLI's hidden prompt. Enter
+your Bitwarden master password and check your typing: the export password is
+not verified against it. The password never appears in process arguments. The command validates a portable
 password-encrypted JSON export before atomically replacing the old file (0600).
 Cancellation or an invalid export leaves the old backup intact. Save the export
-password independently; restore by importing the file as Bitwarden JSON into
-an account and entering that password. `pino os provision` reads the online
-vault, not this recovery export; populate does not access Bitwarden.
+password used for the export; restore by importing the file as Bitwarden JSON into
+an account and entering that password. For offline host recovery, run
+`pino os provision --from-export /path/to/disk/pino/bitwarden/vault.encrypted.json`.
+Enter the export password at the terminal. The command decrypts in memory and
+passes the current host's records to the same installer used for online provision.
 
 **Scope:** the export contains active personal vault items. Attachments,
 organization-owned items, trash, Sends and account/2FA recovery settings are
@@ -1022,40 +1008,12 @@ Bitwarden still restores the declared room and service credentials.
 
 ## Development environments and packages
 
-Create and enter a persistent named package environment from any directory:
+From the repository root, enter the C++ development shell with `nix develop .#cpp`.
+
+Open a temporary shell with one or more packages. Use `exit` to return to the original shell.
 
 ```bash
-pino os env create lab python
-pino os env templates
-pino os env list
-pino os env add lab ripgrep
-pino os env remove lab ripgrep
-pino os env enter lab
-exit
-pino os env delete lab
-```
-
-Local environments are stored under `~/.local/share/pino/envs`, independently of
-projects. Available presets are `empty`, `cpp`, `python`, and `verilog`. A
-system-declared environment can instead be configured per host in Nix:
-
-```nix
-pino.environments.cpp = with pkgs; [ gcc cmake gdb ];
-```
-
-Rebuild to apply declared packages. Declarative environments cannot be modified
-or deleted by the CLI. An existing local environment with the same name is not
-overwritten; resolve the name conflict before entering it. Environments isolate
-package paths, not files, processes or network access.
-
-One-off global
-user packages still do not require a system rebuild:
-
-```bash
-pino os package search ripgrep
-pino os package install ripgrep
-pino os package list
-pino os package remove ripgrep
+pino package jq ripgrep
 ```
 
 ## Git and system updates
@@ -1071,7 +1029,7 @@ repository. `.gitignore` rejects common local secret containers, dotenv files,
 `Secrets` folders, and Bitwarden exports; inspect `git status` and the staged
 diff before every push.
 
-Rebuild the current host with:
+Build with `nh`, review the diff, and confirm activation of the current host with:
 
 ```bash
 pino os rebuild

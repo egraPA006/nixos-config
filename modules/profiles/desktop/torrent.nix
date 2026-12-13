@@ -1,12 +1,14 @@
 { config, pkgs, ... }:
 
 let
-  cfg          = config.pino.profiles.torrent;
+  cfg          = config.pino.torrent;
   tr           = "${config.services.transmission.package}/bin/transmission-remote";
   downloadsDir = "${cfg.localDir}/downloads";
   incompleteDir = "${cfg.localDir}/incomplete";
 in
 {
+  imports = [ ./torrent-options.nix ];
+
   config = {
     systemd.tmpfiles.rules = [
       "d ${cfg.localDir} 0755 ${config.pino.user.name} users -"
@@ -34,12 +36,12 @@ in
 
     environment.systemPackages = [ config.services.transmission.package ];
 
-    pino.subcommands.desktop.commands.torrent = {
+    pino.subcommands.torrent = {
       description = "Transmission torrent client";
       commands = {
         list.description = "List torrents grouped by status";
         share.description = "Show completed and seeding torrents";
-        add = { description = "Add a torrent or magnet link"; usage = "<url|magnet>"; };
+        add = { description = "Start Transmission if needed and add a torrent or magnet link"; usage = "<url|magnet>"; };
         status.description = "Show daemon status";
         start.description = "Start the Transmission daemon";
         stop.description = "Stop the Transmission daemon";
@@ -53,7 +55,7 @@ in
 
         _tr_check() {
           if ! $TR -l >/dev/null 2>&1; then
-            echo "Transmission is not running. Use: pino desktop torrent start"
+            echo "Transmission is not running. Use: pino torrent start"
             exit 1
           fi
         }
@@ -111,8 +113,18 @@ in
 
           add)
             url="''${2:-}"
-            [ -z "$url" ] && { echo "Usage: pino desktop torrent add <url|magnet>"; exit 1; }
-            _tr_check
+            [ -z "$url" ] && { echo "Usage: pino torrent add <url|magnet>"; exit 1; }
+            if ! systemctl is-active --quiet transmission.service; then
+              sudo systemctl start transmission.service || exit 1
+            fi
+            for attempt in {1..20}; do
+              if "$TR" -l >/dev/null 2>&1; then break; fi
+              if [ "$attempt" -eq 20 ]; then
+                echo "Transmission RPC did not become ready; torrent was not added." >&2
+                exit 1
+              fi
+              sleep 0.25
+            done
             $TR -a "$url"
             ;;
 
@@ -131,13 +143,13 @@ in
             ;;
 
           *)
-            echo "Usage: pino desktop torrent list|share|add <url>|status|start|stop"
+            echo "Usage: pino torrent list|share|add <url>|status|start|stop"
             exit 1
             ;;
         esac
       '';
       fishCompletions = ''
-        complete -c pino -F -n '__fish_pino_at_path desktop torrent add'
+        complete -c pino -F -n '__fish_pino_at_path torrent add'
       '';
     };
   };

@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ hostname, pinoConfigDir, pkgs, ... }:
 
 let
   codexExtension = pkgs.vscode-utils.extensionFromVscodeMarketplace {
@@ -10,27 +10,30 @@ let
   };
 in
 {
-  home-manager.users.${config.pino.user.name} = {
-    programs.vscode = {
-      enable = true;
-      package = pkgs.vscode;
-      mutableExtensionsDir = true;
-      profiles.default.extensions = [
-        pkgs.vscode-extensions.jnoortheen.nix-ide
-        codexExtension
-      ];
+  programs.vscode = {
+    enable = true;
+    package = pkgs.vscode;
+    mutableExtensionsDir = true;
+    profiles.default.extensions = [
+      pkgs.vscode-extensions.jnoortheen.nix-ide
+      codexExtension
+    ];
 
-      profiles.default.userSettings = {
-        "editor.fontSize" = 14;
-        "editor.tabSize" = 2;
-        "editor.formatOnSave" = true;
-        "editor.minimap.enabled" = false;
-        "workbench.colorTheme" = "Default Dark+";
-        "nix.enableLanguageServer" = true;
-        "nix.serverPath" = "nil";
-      };
+    profiles.default.userSettings = {
+      "editor.fontSize" = 14;
+      "editor.tabSize" = 2;
+      "editor.formatOnSave" = true;
+      "editor.minimap.enabled" = false;
+      "workbench.colorTheme" = "Default Dark+";
+      "nix.enableLanguageServer" = true;
+      "nix.serverPath" = "${pkgs.nixd}/bin/nixd";
+      "nix.serverSettings".nixd.options.nixos.expr =
+        let
+          checkout = builtins.toJSON "git+file://${pinoConfigDir}";
+          host = builtins.toJSON hostname;
+        in "(builtins.getFlake ${checkout}).nixosConfigurations.${host}.options";
     };
-
-    home.packages = with pkgs; [ nil ];
   };
+
+  home.packages = [ pkgs.nixd ];
 }

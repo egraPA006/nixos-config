@@ -21,14 +21,6 @@ if [ "$(id -u)" -eq 0 ]; then
   exec "$RUNUSER" -u "$PINO_USER" -- /run/current-system/sw/bin/pino os "$@"
 fi
 
-confirm() {
-  local prompt="$1" answer
-  read -r -p "$prompt [y/N] " answer
-  case "$answer" in
-    y|Y|yes|YES) return 0 ;;
-    *) echo "Cancelled."; return 1 ;;
-  esac
-}
 
 list_generations() {
   sudo nix-env --profile "$SYSTEM_PROFILE" --list-generations
@@ -38,12 +30,6 @@ current_generation() {
   list_generations | awk '$NF == "(current)" { print $1; exit }'
 }
 
-rebuild_os() {
-  echo "Host:   $HOST_NAME"
-  echo "Flake:  $CONFIG_DIR#$HOST_NAME"
-  confirm "Rebuild and switch this system?" || return
-  sudo nixos-rebuild switch --flake "$CONFIG_DIR#$HOST_NAME"
-}
 
 rollback_os() {
   local generation="${1:-}" old_generation confirmation
@@ -120,14 +106,8 @@ gc_os() {
 }
 
 case "${1:-}" in
-  rebuild) rebuild_os ;;
-  rebuild-test)
-    echo "Host:   $HOST_NAME"
-    echo "Flake:  $CONFIG_DIR#$HOST_NAME"
-    echo "This activates services temporarily; reboot returns to the previous boot configuration."
-    confirm "Build and activate this configuration until reboot?" || exit 1
-    sudo nixos-rebuild test --flake "$CONFIG_DIR#$HOST_NAME"
-    ;;
+  rebuild) nh os switch "$CONFIG_DIR" --hostname "$HOST_NAME" --ask ;;
+  rebuild-test) nh os test "$CONFIG_DIR" --hostname "$HOST_NAME" --ask ;;
   update) nix flake update --flake "$CONFIG_DIR" ;;
   generation)
     case "${2:-}" in

@@ -14,6 +14,8 @@ let
   '';
 in
 {
+  imports = [ ./web-options.nix ];
+
   assertions = [
     {
       assertion = domain != null;

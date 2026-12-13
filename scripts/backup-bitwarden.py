@@ -120,7 +120,8 @@ def backup(external, env):
         print("Cancelled; backup unchanged.")
         return
     print(f"{'Replace' if target.exists() else 'Create'}: {target}")
-    print("Keep the export password separately: it is required to import into another account.")
+    print("When prompted for the export password, enter your Bitwarden master password.")
+    print("Check your typing: this password will be required to import the backup.")
     if not confirm("Export and apply this backup?"):
         print("Cancelled; backup unchanged.")
         return

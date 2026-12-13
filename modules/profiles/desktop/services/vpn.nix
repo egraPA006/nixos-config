@@ -9,7 +9,7 @@
 
 let
   awgQuick = "${pkgs.amneziawg-tools}/bin/awg-quick";
-  share = config.pino.profiles.vpn.share;
+  share = config.pino.vpn.share;
   vpnGuard = pkgs.writeShellScript "pino-vpn-guard" ''
     set -euo pipefail
     table=pino_vpn_guard
@@ -24,11 +24,34 @@ let
         echo "Invalid VPN interface: $interface" >&2
         return 1
       }
-      clear
+      # Permit the encrypted transport on the uplink, including after a
+      # handshake timeout. Plain applications cannot set this socket mark.
+      local mark wifi forward_rule=""
+      if [ -f /run/pino-vpn-share/wifi ]; then
+        read -r wifi < /run/pino-vpn-share/wifi
+        [[ "$wifi" =~ ^[A-Za-z0-9_.-]{1,15}$ ]] || return 1
+        forward_rule="iifname \"$wifi\" oifname \"$interface\" accept"
+      fi
+      mark="$(${pkgs.amneziawg-tools}/bin/awg show "$interface" fwmark)"
+      if [ "$mark" = off ]; then
+        mark=0x50494e4f
+        ${pkgs.amneziawg-tools}/bin/awg set "$interface" fwmark "$mark"
+      fi
       ${pkgs.nftables}/bin/nft -f - <<EOF
+destroy table inet $table
 table inet $table {
+  chain output {
+    type filter hook output priority -15; policy drop;
+    oifname { "lo", "$interface" } accept
+    meta l4proto udp meta mark $mark accept
+    udp sport 68 udp dport 67 accept
+    udp sport 546 udp dport 547 accept
+    icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
+    ct direction reply accept
+  }
   chain forward {
     type filter hook forward priority -15; policy accept;
+    $forward_rule
     oifname "$interface" drop
   }
 }
@@ -43,8 +66,6 @@ EOF
           interface="$(${pkgs.coreutils}/bin/cat "$marker")"
           if ${pkgs.systemd}/bin/systemctl is-active --quiet "amneziawg@$interface.service"; then
             apply "$interface"
-          else
-            clear
           fi
         else
           clear
@@ -56,10 +77,11 @@ EOF
   '';
 in
 {
-  imports = [ ./tunnel.nix ];
-  pino.provision.secrets = [
-    { item = "pino-vpn-client-${config.networking.hostName}-mosk"; target = "/etc/amneziawg/mosk.conf"; }
-    { item = "pino-vpn-client-${config.networking.hostName}-halos"; target = "/etc/amneziawg/halos.conf"; }
+  imports = [ ./options.nix ./tunnel.nix ];
+  pino.provision.secrets = map (name: {
+    item = "pino-vpn-client-${config.networking.hostName}-${name}";
+    target = "/etc/amneziawg/${name}.conf";
+  }) config.pino.vpn.connections ++ [
     { item = "pino-hotspot-${config.networking.hostName}"; target = "/etc/NetworkManager/system-connections/${share.connection}.nmconnection"; }
   ];
 
@@ -88,6 +110,7 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${awgQuick} up /etc/amneziawg/%i.conf";
+      ExecStartPost = "${vpnGuard} apply %i";
       ExecStop = "${awgQuick} down /etc/amneziawg/%i.conf";
     };
     unitConfig.ConditionPathExists = "/etc/amneziawg/%i.conf";
@@ -129,7 +152,7 @@ in
   };
 
   systemd.services.pino-vpn-client-guard = {
-    description = "Keep ordinary hotspot traffic out of the active VPN";
+    description = "Apply the selected VPN traffic policy";
     after = [ "amneziawg-autostart.service" "firewall.service" ];
     partOf = [ "firewall.service" ];
     wantedBy = [ "multi-user.target" ];
@@ -137,7 +160,6 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${vpnGuard} apply-marker";
-      ExecStop = "${vpnGuard} clear";
     };
   };
 
@@ -188,6 +210,7 @@ in
       AWG uses the routes in its profile.
       `share` only affects the dedicated `${share.connection}` connection. A hotspot
       created normally in GNOME keeps NetworkManager's normal routing behaviour.
+      Manual VPN disconnect keeps an active hotspot online with ordinary Internet access.
       After provisioning the `${share.connection}.nmconnection` Secure Note,
       run `sudo nmcli connection reload`.
     '';

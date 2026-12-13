@@ -51,24 +51,11 @@ swap_file="$SWAP_TEST_ROOT/.pino-install.swap"
                                     env=dict(os.environ, AVAILABLE=available), capture_output=True, text=True)
             self.assertEqual(result.returncode, expected)
 
-    def test_note_preflight_rejects_ambiguous_records(self):
+    def test_provision_runs_on_installed_host(self):
         source = (ROOT / "modules/pino/bootstrap.sh").read_text()
-        function = source.split("check_note() {", 1)[1].split("\n}\n", 1)[0]
-        script = '''
-check_note() {
-''' + function + '''
-}
-bw() { printf '%s' "$FIXTURE"; }
-check_note wanted
-'''
-        import json
-        note = {"name": "wanted", "type": 2, "notes": "fixture"}
-        for records, expected in (([note], 0), ([note, note], 1), ([], 1)):
-            result = subprocess.run(["bash", "-c", script],
-                                    env=dict(os.environ, FIXTURE=json.dumps(records)),
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, expected)
-            self.assertNotIn("fixture", result.stdout)
+        self.assertIn('ssh_to -t "$final_target" /run/current-system/sw/bin/pino os provision', source)
+        self.assertNotIn("BW_SESSION", source)
+
 
     def run_boot(self, first=0, fallback=0, transport=0, extract=0):
         source = (ROOT / "modules/pino/bootstrap.sh").read_text()

@@ -28,7 +28,7 @@ let
   ];
 in
 {
-  pino.profiles.musicFull.windowsPlugins = builtins.listToAttrs (map (plugin: {
+  pino.musicFull.windowsPlugins = builtins.listToAttrs (map (plugin: {
     name = "FabFilter-${plugin.name}";
     value = {
       installer = "FabFilter - Total Bundle v2026.06.25 [R2R]/FF260625/installer/Setup ${plugin.name} v${plugin.version}.exe";

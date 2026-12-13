@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, artifactSync, lib, pkgs, ... }:
 let
   cfg = config.pino.populate;
   steps = lib.mapAttrs (name: step: {
@@ -9,7 +9,9 @@ let
   manifest = pkgs.writeText "pino-populate.json" (builtins.toJSON {
     inherit steps;
     user = config.pino.user.name;
-    artifacts = lib.attrByPath [ "pino" "artifacts" ] {} config != {};
+    artifactRestore = lib.optionals (config.pino.artifacts != {}) [
+      (toString artifactSync) "restore" "--allow-missing"
+    ];
   });
 in {
   options.pino.populate.steps = lib.mkOption {

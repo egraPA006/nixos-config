@@ -48,7 +48,7 @@ class ServerSecretsTests(unittest.TestCase):
         run.assert_called_once_with(["/fixture/provision", "host", "mosk"], env=vault.env)
         with patch.dict(os.environ, {"PINO_PROVISION_SEND": "/fixture/provision"}), \
              patch.object(setup.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)):
-            with self.assertRaisesRegex(ValueError, "pino host provision mosk"):
+            with self.assertRaisesRegex(ValueError, "pino host mosk os provision"):
                 setup.deploy_rotation("mosk", vault)
 
     def test_delete_checks_revision_before_trashing_item(self):

@@ -3,11 +3,14 @@ let
   syncManifest = pkgs.writeText "pino-artifact-sync.json" (builtins.toJSON {
     kind = "artifacts"; entries = config.pino.artifacts;
   });
-  sync = "${pkgs.python3}/bin/python3 ${../../scripts/data_sync.py} ${syncManifest}";
+  sync = pkgs.writeShellScript "pino-artifact-sync" ''
+    exec ${pkgs.python3}/bin/python3 ${../../scripts/data_sync.py} ${syncManifest} "$@"
+  '';
 in {
+  config._module.args.artifactSync = sync;
   options.pino.artifacts = lib.mkOption {
     default = {};
-    description = "Installer folders imported from an external disk; contributed by active profiles.";
+    description = "Installer folders imported from an external disk; contributed by host modules.";
     type = lib.types.attrsOf (lib.types.submodule {
       options = {
         target = lib.mkOption { type = lib.types.str; };

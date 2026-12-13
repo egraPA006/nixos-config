@@ -10,6 +10,8 @@ let
   });
 in
 {
+  imports = [ ./galene-options.nix ];
+
   pino.provision.secrets = [{
     item = "pino-galene-${config.networking.hostName}-main";
     target = "/etc/pino/galene/main.json";
