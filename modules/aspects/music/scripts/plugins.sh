@@ -21,16 +21,20 @@ prepare() {
 run_installer() {
   local installer="$1"
   case "${installer,,}" in
-    *.exe) music-wine-offline "$installer" "${@:2}" ;;
-    *.msi) music-wine-offline msiexec /i "$installer" "${@:2}" ;;
-    *) echo "Unsupported installer: $installer (expected .exe or .msi)" >&2; return 1 ;;
+  *.exe) music-wine-offline "$installer" "${@:2}" ;;
+  *.msi) music-wine-offline msiexec /i "$installer" "${@:2}" ;;
+  *)
+    echo "Unsupported installer: $installer (expected .exe or .msi)" >&2; return 1
+    ;;
   esac
 }
 
 install_extracted() (
   local installer="$1" work source target
   shift
-  [ "$#" -gt 0 ] || { echo "No extracted files declared" >&2; exit 1; }
+  [ "$#" -gt 0 ] || {
+    echo "No extracted files declared" >&2; exit 1
+  }
   work=$(mktemp -d) || exit 1
   trap 'rm -rf "$work"' EXIT
   bwrap --unshare-net --bind / / -- \
@@ -55,12 +59,16 @@ install_extracted() (
 install_links() {
   local directory="$1" source target
   shift
-  [ "$#" -gt 0 ] || { echo "No links declared" >&2; return 1; }
+  [ "$#" -gt 0 ] || {
+    echo "No links declared" >&2; return 1
+  }
   while [ "$#" -ge 2 ]; do
     source="$directory/$1"
     target="$WINE_PREFIX/$2"
     shift 2
-    [ -e "$source" ] || { echo "Missing saved content: $source" >&2; return 1; }
+    [ -e "$source" ] || {
+      echo "Missing saved content: $source" >&2; return 1
+    }
     if [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
       continue
     fi
@@ -104,14 +112,18 @@ install_declared() {
   shift 6
   local installer="$INSTALLERS/$filename"
   if [ "$method" = link ]; then
-    [ -d "$installer" ] || { echo "Missing saved content for $name: $installer" >&2; return 1; }
+    [ -d "$installer" ] || {
+      echo "Missing saved content for $name: $installer" >&2; return 1
+    }
     install_links "$installer" "$@" || return 1
     run_post_install "$hook" "$name" "$installer" || return 1
     echo "Linked: $name"
     return 0
   fi
   local stamp="$STAMPS/$(printf '%s' "$name" | sha256sum | cut -d' ' -f1)"
-  [ -f "$installer" ] || { echo "Missing installer for $name: $installer" >&2; return 1; }
+  [ -f "$installer" ] || {
+    echo "Missing installer for $name: $installer" >&2; return 1
+  }
   local actual
   actual=$(sha256sum "$installer") || return 1
   actual="${actual%% *}"
@@ -125,12 +137,14 @@ install_declared() {
   fi
   echo "Installing: $name"
   case "$method" in
-    wine) run_installer "$installer" "$@" || return 1 ;;
-    innoextract) install_extracted "$installer" "$@" || return 1 ;;
-    *) echo "Unsupported installation method: $method" >&2; return 1 ;;
+  wine) run_installer "$installer" "$@" || return 1 ;;
+  innoextract) install_extracted "$installer" "$@" || return 1 ;;
+  *)
+    echo "Unsupported installation method: $method" >&2; return 1
+    ;;
   esac
   run_post_install "$hook" "$name" "$(dirname "$installer")" || return 1
-  printf '%s %s\n' "$signature" "$actual" > "$stamp"
+  printf '%s %s\n' "$signature" "$actual" >"$stamp"
 }
 
 run_post_install() {

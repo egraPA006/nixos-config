@@ -1,5 +1,10 @@
 # Guitar Pro uses its own Wine prefix and saved installer directory.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.pino.guitarPro;
   user = config.pino.user;
@@ -32,10 +37,15 @@ let
     BANK_LINK="$WINEPREFIX/drive_c/ProgramData/Arobas Music/Soundbanks"
 
     replace_exe() {
-      ${if cfg.replacementExe == null then ":" else ''
-        cp -- ${lib.escapeShellArg cfg.replacementExe} "$PROGRAM/GuitarPro.exe" || return 1
-        echo ${lib.escapeShellArg "GuitarPro.exe replaced from ${cfg.replacementExe}"}
-      ''}
+      ${
+        if cfg.replacementExe == null then
+          ":"
+        else
+          ''
+            cp -- ${lib.escapeShellArg cfg.replacementExe} "$PROGRAM/GuitarPro.exe" || return 1
+            echo ${lib.escapeShellArg "GuitarPro.exe replaced from ${cfg.replacementExe}"}
+          ''
+      }
     }
 
     link_soundbanks() {
@@ -142,13 +152,19 @@ in
       ''}
     '';
   };
-  assertions = [{
-    assertion = (!(config.pino ? musicFull) || cfg.winePrefix != config.pino.musicFull.winePrefix)
-      && cfg.winePrefix != "${user.home}/.wine";
-    message = "Guitar Pro requires its own Wine prefix, separate from music-full and ~/.wine.";
-  }];
+  assertions = [
+    {
+      assertion =
+        (!(config.pino ? musicFull) || cfg.winePrefix != config.pino.musicFull.winePrefix)
+        && cfg.winePrefix != "${user.home}/.wine";
+      message = "Guitar Pro requires its own Wine prefix, separate from music-full and ~/.wine.";
+    }
+  ];
 
-  environment.systemPackages = [ wine guitarPro ];
+  environment.systemPackages = [
+    wine
+    guitarPro
+  ];
 
   systemd.tmpfiles.rules = [
     "d ${cfg.localDir} 0755 ${user.name} users -"
@@ -159,7 +175,10 @@ in
     name = "Guitar Pro 8";
     exec = "${guitarPro}/bin/guitar-pro %F";
     icon = "guitar-pro";
-    categories = [ "Audio" "AudioVideo" ];
+    categories = [
+      "Audio"
+      "AudioVideo"
+    ];
     mimeType = [ "application/x-guitar-pro" ];
   };
 

@@ -34,21 +34,25 @@ exact_item() {
 }
 
 stream_note() {
-  exact_item "$1" \
-    | jq -er 'select(.type == 2 and (.notes | type == "string")) | .notes'
+  exact_item "$1" |
+    jq -er 'select(.type == 2 and (.notes | type == "string")) | .notes'
 }
 
 install_note() {
   local item="$1" target="$2" payload unit
   shift 2
-  [[ "$item" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid Bitwarden item name." >&2; return 1; }
+  [[ "$item" =~ ^[A-Za-z0-9_.-]+$ ]] || {
+    echo "Invalid Bitwarden item name." >&2; return 1
+  }
   validate_target "$target" || return 1
   validate_units "$@" || return 1
   if ! payload="$(stream_note "$item")"; then
     echo "Could not read '$item' as a Bitwarden Secure Note." >&2
     return 1
   fi
-  [ -n "$payload" ] || { echo "Bitwarden Secure Note '$item' is empty." >&2; return 1; }
+  [ -n "$payload" ] || {
+    echo "Bitwarden Secure Note '$item' is empty." >&2; return 1
+  }
   if sudo test -L "$target"; then
     echo "Refusing a symlink secret destination." >&2
     return 1
@@ -76,15 +80,17 @@ install_note() {
 install_ssh_key() {
   local item="$1" target="$2" item_json private_key public_key derived_key
   local public_type public_data derived_type derived_data
-  [[ "$item" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid Bitwarden item name." >&2; return 1; }
+  [[ "$item" =~ ^[A-Za-z0-9_.-]+$ ]] || {
+    echo "Invalid Bitwarden item name." >&2; return 1
+  }
   validate_target "$target" || return 1
   [[ "$target" == "$HOME/.ssh/"* ]] || {
     echo "SSH key target must be below ~/.ssh." >&2
     return 1
   }
   if ! item_json="$(exact_item "$item")" ||
-     ! private_key="$(jq -er 'select(.type == 5) | .sshKey.privateKey | select(type == "string" and length > 0)' <<< "$item_json")" ||
-     ! public_key="$(jq -er 'select(.type == 5) | .sshKey.publicKey | select(type == "string")' <<< "$item_json")"; then
+    ! private_key="$(jq -er 'select(.type == 5) | .sshKey.privateKey | select(type == "string" and length > 0)' <<<"$item_json")" ||
+    ! public_key="$(jq -er 'select(.type == 5) | .sshKey.publicKey | select(type == "string")' <<<"$item_json")"; then
     echo "Could not read '$item' as a Bitwarden SSH Key." >&2
     return 1
   fi
@@ -96,8 +102,8 @@ install_ssh_key() {
     echo "Invalid or passphrase-protected SSH private key in '$item'." >&2
     return 1
   fi
-  read -r public_type public_data _ <<< "$public_key"
-  read -r derived_type derived_data _ <<< "$derived_key"
+  read -r public_type public_data _ <<<"$public_key"
+  read -r derived_type derived_data _ <<<"$derived_key"
   [ "$public_type" = "$derived_type" ] && [ "$public_data" = "$derived_data" ] || {
     echo "SSH public and private keys do not match in '$item'." >&2
     return 1
@@ -141,7 +147,6 @@ provision_step() {
   fi
 }
 
-
 operation="${1:-}"
 if [ "$operation" = install-export ] && [ "$#" -eq 1 ]; then
   mode=export
@@ -155,14 +160,17 @@ elif [ "$operation" = send ] && [ "$#" -ge 4 ]; then
   mode=send
 elif [ "$operation" = host ] && [ "$#" -ge 2 ] && [ "$#" -le 3 ]; then
   mode=host
-  case "$2" in mosk|halos) ;; *) echo "Host must be mosk or halos." >&2; exit 1 ;; esac
+  case "$2" in mosk | halos) ;; *)
+    echo "Host must be mosk or halos." >&2; exit 1
+    ;;
+  esac
   remote_host="${3:-$2}"
   [[ "$remote_host" =~ ^[A-Za-z0-9_.@-]+$ ]] && [[ "$remote_host" != -* ]] || {
     echo "Invalid SSH target." >&2; exit 1
   }
   config_dir=@configDir@
   manifest="$(nix eval --json "path:$config_dir#nixosConfigurations.$2.config.pino.provision.secrets")"
-  [ "$(jq 'length' <<< "$manifest")" -gt 0 ] || {
+  [ "$(jq 'length' <<<"$manifest")" -gt 0 ] || {
     echo "No runtime secrets declared for $2."; exit 0
   }
 else
@@ -181,17 +189,21 @@ if [ "$mode" != export ] && [ -z "${BW_SESSION:-}" ]; then
     exit 1
   }
   case "$vault_status" in
-    unauthenticated)
-      echo "Logging in to Bitwarden..." >&2
-      BW_SESSION="$(bw login --raw)" || exit 1
-      ;;
-    locked|unlocked)
-      echo "Unlocking Bitwarden..." >&2
-      BW_SESSION="$(bw unlock --raw)" || exit 1
-      ;;
-    *) echo "Unknown Bitwarden CLI status: $vault_status" >&2; exit 1 ;;
+  unauthenticated)
+    echo "Logging in to Bitwarden..." >&2
+    BW_SESSION="$(bw login --raw)" || exit 1
+    ;;
+  locked | unlocked)
+    echo "Unlocking Bitwarden..." >&2
+    BW_SESSION="$(bw unlock --raw)" || exit 1
+    ;;
+  *)
+    echo "Unknown Bitwarden CLI status: $vault_status" >&2; exit 1
+    ;;
   esac
-  [ -n "$BW_SESSION" ] || { echo "Bitwarden did not return a session." >&2; exit 1; }
+  [ -n "$BW_SESSION" ] || {
+    echo "Bitwarden did not return a session." >&2; exit 1
+  }
   export BW_SESSION
 fi
 if [ "$mode" != export ]; then bw sync >/dev/null; fi
@@ -199,17 +211,17 @@ if [ "$mode" != export ]; then bw sync >/dev/null; fi
 if [ "$mode" = host ]; then
   # Validate the complete list before sending anything to the server.
   while IFS= read -r declaration; do
-    item="$(jq -er '.item' <<< "$declaration")"
+    item="$(jq -er '.item' <<<"$declaration")"
     exact_item "$item" | jq -e 'select(.type == 2 and (.notes | type == "string") and (.notes | length > 0))' >/dev/null || {
       echo "Missing or invalid Bitwarden Secure Note: $item" >&2; exit 1
     }
-  done < <(jq -c '.[]' <<< "$manifest")
+  done < <(jq -c '.[]' <<<"$manifest")
   while IFS= read -r declaration; do
-    item="$(jq -r '.item' <<< "$declaration")"
-    target="$(jq -r '.target' <<< "$declaration")"
-    mapfile -t units < <(jq -r '.units[]' <<< "$declaration")
+    item="$(jq -r '.item' <<<"$declaration")"
+    target="$(jq -r '.target' <<<"$declaration")"
+    mapfile -t units < <(jq -r '.units[]' <<<"$declaration")
     "${PINO_PROVISION_SEND:?internal sender not configured}" send "$item" "$remote_host" "$target" "${units[@]}"
-  done < <(jq -c '.[]' <<< "$manifest")
+  done < <(jq -c '.[]' <<<"$manifest")
   echo "Runtime secrets provisioned on $remote_host."
   exit 0
 fi
@@ -228,7 +240,9 @@ if [ "$mode" = declared ] || [ "$mode" = export ]; then
 fi
 
 item="$2"
-[[ "$item" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid Bitwarden item name." >&2; exit 1; }
+[[ "$item" =~ ^[A-Za-z0-9_.-]+$ ]] || {
+  echo "Invalid Bitwarden item name." >&2; exit 1
+}
 if [ "$mode" = single ]; then
   install_note "$item" "${3:-}" "${@:4}"
   exit 0
@@ -236,7 +250,9 @@ fi
 
 host="$3"
 target="$4"
-[[ "$host" =~ ^[A-Za-z0-9_.@-]+$ ]] && [[ "$host" != -* ]] || { echo "Invalid SSH host: $host" >&2; exit 1; }
+[[ "$host" =~ ^[A-Za-z0-9_.@-]+$ ]] && [[ "$host" != -* ]] || {
+  echo "Invalid SSH host: $host" >&2; exit 1
+}
 validate_target "$target"
 shift 4
 validate_units "$@"
@@ -244,7 +260,9 @@ if ! payload="$(stream_note "$item")"; then
   echo "Could not read '$item' as a Bitwarden Secure Note." >&2
   exit 1
 fi
-[ -n "$payload" ] || { echo "Bitwarden Secure Note '$item' is empty." >&2; exit 1; }
+[ -n "$payload" ] || {
+  echo "Bitwarden Secure Note '$item' is empty." >&2; exit 1
+}
 
 if [ "$mode" = send ]; then
   printf -v remote_install 'sudo install -D -o root -g root -m 0600 /dev/stdin %q' "$target"
@@ -255,11 +273,15 @@ if [ "$mode" = send ]; then
   fi
   ssh_args=()
   if [ -n "${PINO_SSH_IDENTITY_FILE:-}" ]; then
-    [ -f "$PINO_SSH_IDENTITY_FILE" ] || { echo "SSH identity selector not found." >&2; exit 1; }
+    [ -f "$PINO_SSH_IDENTITY_FILE" ] || {
+      echo "SSH identity selector not found." >&2; exit 1
+    }
     ssh_args+=(-i "$PINO_SSH_IDENTITY_FILE" -o IdentitiesOnly=yes)
   fi
   if [ -n "${PINO_SSH_KNOWN_HOSTS_FILE:-}" ]; then
-    [ -f "$PINO_SSH_KNOWN_HOSTS_FILE" ] || { echo "SSH known_hosts file not found." >&2; exit 1; }
+    [ -f "$PINO_SSH_KNOWN_HOSTS_FILE" ] || {
+      echo "SSH known_hosts file not found." >&2; exit 1
+    }
     ssh_args+=(-o "UserKnownHostsFile=$PINO_SSH_KNOWN_HOSTS_FILE" -o StrictHostKeyChecking=yes)
   fi
   printf '%s\n' "$payload" | ssh "${ssh_args[@]}" "$host" "$remote_install$remote_restart"

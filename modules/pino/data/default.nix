@@ -1,14 +1,17 @@
 { config, pkgs, ... }:
 let
-  manifest = pkgs.writeText "pino-backup.json" (builtins.toJSON {
-    groups = { inherit (config.pino) artifacts datasets; };
-    vault = ./backup-bitwarden.py;
-  });
+  manifest = pkgs.writeText "pino-backup.json" (
+    builtins.toJSON {
+      groups = { inherit (config.pino) artifacts datasets; };
+      vault = ./backup-bitwarden.py;
+    }
+  );
   all = operation: ''
     export PATH=${pkgs.bitwarden-cli}/bin:"$PATH"
     exec ${pkgs.python3}/bin/python3 ${./data_sync.py} ${manifest} ${operation} "$@"
   '';
-in {
+in
+{
   imports = [
     ./artifacts.nix
     ./bitwarden-backup.nix

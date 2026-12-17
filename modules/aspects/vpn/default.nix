@@ -11,18 +11,33 @@ let
   awgQuick = "${pkgs.amneziawg-tools}/bin/awg-quick";
   share = config.pino.vpn.share;
   vpnGuard = pkgs.writeShellScript "pino-vpn-guard" ''
-    PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.amneziawg-tools pkgs.nftables pkgs.systemd ]}
+    PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.amneziawg-tools
+        pkgs.nftables
+        pkgs.systemd
+      ]
+    }
     ${builtins.readFile ./scripts/vpn-guard.sh}
   '';
 in
 {
-  imports = [ ./options.nix ./tunnel.nix ];
-  pino.provision.secrets = map (name: {
-    item = "pino-vpn-client-${config.networking.hostName}-${name}";
-    target = "/etc/amneziawg/${name}.conf";
-  }) config.pino.vpn.connections ++ [
-    { item = "pino-hotspot-${config.networking.hostName}"; target = "/etc/NetworkManager/system-connections/${share.connection}.nmconnection"; }
+  imports = [
+    ./options.nix
+    ./tunnel.nix
   ];
+  pino.provision.secrets =
+    map (name: {
+      item = "pino-vpn-client-${config.networking.hostName}-${name}";
+      target = "/etc/amneziawg/${name}.conf";
+    }) config.pino.vpn.connections
+    ++ [
+      {
+        item = "pino-hotspot-${config.networking.hostName}";
+        target = "/etc/NetworkManager/system-connections/${share.connection}.nmconnection";
+      }
+    ];
 
   programs.amnezia-vpn.enable = true;
 
@@ -92,7 +107,10 @@ in
 
   systemd.services.pino-vpn-client-guard = {
     description = "Apply the selected VPN traffic policy";
-    after = [ "amneziawg-autostart.service" "firewall.service" ];
+    after = [
+      "amneziawg-autostart.service"
+      "firewall.service"
+    ];
     partOf = [ "firewall.service" ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
@@ -108,9 +126,18 @@ in
       users = {
         description = "Manage AWG and Xray users in Bitwarden and on servers";
         commands = {
-          add = { description = "Create and deploy a user"; usage = "<awg|xray> <mosk|halos> <name> [export-directory]"; };
-          remove = { description = "Revoke a user"; usage = "<awg|xray> <mosk|halos> <name> [--yes]"; };
-          list = { description = "Compare users in Bitwarden and on the server"; usage = "<awg|xray> <mosk|halos>"; };
+          add = {
+            description = "Create and deploy a user";
+            usage = "<awg|xray> <mosk|halos> <name> [export-directory]";
+          };
+          remove = {
+            description = "Revoke a user";
+            usage = "<awg|xray> <mosk|halos> <name> [--yes]";
+          };
+          list = {
+            description = "Compare users in Bitwarden and on the server";
+            usage = "<awg|xray> <mosk|halos>";
+          };
         };
       };
       list.description = "List installed named VPN connections";
@@ -163,21 +190,37 @@ in
         export PINO_PROVISION_SEND=${pinoProvisionSend}
         export PINO_PROXY_SETTINGS=${../../../hosts/mosk/proxies.json}
         export PINO_HALOS_PROXY_SETTINGS=${../../../hosts/halos/proxies.json}
-        export PATH=${lib.makeBinPath [ pkgs.amneziawg-tools pkgs.git pkgs.bitwarden-cli ]}:"$PATH"
+        export PATH=${
+          lib.makeBinPath [
+            pkgs.amneziawg-tools
+            pkgs.git
+            pkgs.bitwarden-cli
+          ]
+        }:"$PATH"
         if [ "$operation" = add ] && [ "$kind" = awg ] && [ "$#" -eq 2 ] && [ -t 0 ]; then
           read -r -p 'New export directory: ' export_dir
           [ -n "$export_dir" ] || { echo 'An export directory is required.' >&2; exit 1; }
           set -- "$@" "$export_dir"
         fi
         case "$operation:$kind" in
-          list:awg|list:xray) exec ${pkgs.python3.withPackages (p: [ p.bcrypt ])}/bin/python3 ${./scripts/vpn-client.py} --list "$kind" "$@" ;;
-          add:awg) exec ${pkgs.python3.withPackages (p: [ p.bcrypt ])}/bin/python3 ${./scripts/vpn-client.py} "$@" ;;
-          remove:awg) exec ${pkgs.python3.withPackages (p: [ p.bcrypt ])}/bin/python3 ${./scripts/vpn-client.py} --remove "$@" ;;
-          add:xray|remove:xray) exec ${pkgs.python3.withPackages (p: [ p.bcrypt ])}/bin/python3 ${./scripts/xray-client.py} "$operation" "$@" ;;
+          list:awg|list:xray) exec ${
+            pkgs.python3.withPackages (p: [ p.bcrypt ])
+          }/bin/python3 ${./scripts/vpn-client.py} --list "$kind" "$@" ;;
+          add:awg) exec ${
+            pkgs.python3.withPackages (p: [ p.bcrypt ])
+          }/bin/python3 ${./scripts/vpn-client.py} "$@" ;;
+          remove:awg) exec ${
+            pkgs.python3.withPackages (p: [ p.bcrypt ])
+          }/bin/python3 ${./scripts/vpn-client.py} --remove "$@" ;;
+          add:xray|remove:xray) exec ${
+            pkgs.python3.withPackages (p: [ p.bcrypt ])
+          }/bin/python3 ${./scripts/xray-client.py} "$operation" "$@" ;;
           *) echo 'Usage: pino vpn users <list|add|remove> <awg|xray> <host> ...' >&2; exit 1 ;;
         esac
       fi
-      VPN_SHARE_WIFI=${lib.escapeShellArg (if share.wifiInterface == null then "" else share.wifiInterface)}
+      VPN_SHARE_WIFI=${
+        lib.escapeShellArg (if share.wifiInterface == null then "" else share.wifiInterface)
+      }
       VPN_SHARE_CONNECTION=${lib.escapeShellArg share.connection}
       VPN_GUARD=${vpnGuard}
       PINO_TUNNEL=${pinoTunnel}

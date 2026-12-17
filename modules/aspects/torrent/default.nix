@@ -1,8 +1,8 @@
 { config, pkgs, ... }:
 
 let
-  cfg          = config.pino.torrent;
-  tr           = "${config.services.transmission.package}/bin/transmission-remote";
+  cfg = config.pino.torrent;
+  tr = "${config.services.transmission.package}/bin/transmission-remote";
   downloadsDir = "${cfg.localDir}/downloads";
   incompleteDir = "${cfg.localDir}/incomplete";
 in
@@ -17,22 +17,22 @@ in
     ];
 
     services.transmission = {
-      enable        = true;
-      package       = pkgs.transmission_4;
-      user          = config.pino.user.name;
-      group         = "users";
-      openFirewall  = true;
+      enable = true;
+      package = pkgs.transmission_4;
+      user = config.pino.user.name;
+      group = "users";
+      openFirewall = true;
       settings = {
-        download-dir               = downloadsDir;
-        incomplete-dir             = incompleteDir;
-        incomplete-dir-enabled     = true;
-        rpc-bind-address           = "127.0.0.1";
-        rpc-port                   = 9091;
+        download-dir = downloadsDir;
+        incomplete-dir = incompleteDir;
+        incomplete-dir-enabled = true;
+        rpc-bind-address = "127.0.0.1";
+        rpc-port = 9091;
         rpc-authentication-required = false;
       };
     };
 
-    systemd.services.transmission.wantedBy = pkgs.lib.mkForce [];
+    systemd.services.transmission.wantedBy = pkgs.lib.mkForce [ ];
 
     environment.systemPackages = [ config.services.transmission.package ];
 
@@ -41,7 +41,10 @@ in
       commands = {
         list.description = "List torrents grouped by status";
         share.description = "Show completed and seeding torrents";
-        add = { description = "Start Transmission if needed and add a torrent or magnet link"; usage = "<url|magnet>"; };
+        add = {
+          description = "Start Transmission if needed and add a torrent or magnet link";
+          usage = "<url|magnet>";
+        };
         status.description = "Show daemon status";
         start.description = "Start the Transmission daemon";
         stop.description = "Stop the Transmission daemon";

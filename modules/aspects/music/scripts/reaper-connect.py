@@ -10,8 +10,11 @@ import sys
 
 
 def plan(graph, routes):
-    nodes = {o["id"]: o.get("info", {}).get("props", {}).get("node.name", "")
-             for o in graph if o["type"] == "PipeWire:Interface:Node"}
+    nodes = {
+        o["id"]: o.get("info", {}).get("props", {}).get("node.name", "")
+        for o in graph
+        if o["type"] == "PipeWire:Interface:Node"
+    }
     ports = {}
     port_nodes = {}
     audio_inputs = set()
@@ -21,19 +24,37 @@ def plan(graph, routes):
         if obj["type"] == "PipeWire:Interface:Port":
             node = nodes.get(int(props.get("node.id", -1)), "")
             if node and "port.name" in props:
-                ports[obj["id"]] = (f'{node}:{props["port.name"]}', props.get("port.direction"))
+                ports[obj["id"]] = (
+                    f"{node}:{props['port.name']}",
+                    props.get("port.direction"),
+                )
                 port_nodes[obj["id"]] = int(props["node.id"])
-                if props.get("port.direction") == "in" and "audio" in props.get("format.dsp", "").lower():
+                if (
+                    props.get("port.direction") == "in"
+                    and "audio" in props.get("format.dsp", "").lower()
+                ):
                     audio_inputs.add(obj["id"])
         elif obj["type"] == "PipeWire:Interface:Link":
-            links.append((obj["id"], int(props["link.output.port"]), int(props["link.input.port"])))
+            links.append(
+                (
+                    obj["id"],
+                    int(props["link.output.port"]),
+                    int(props["link.input.port"]),
+                )
+            )
 
     def select(pattern, direction):
-        matches = [port for port, (name, way) in ports.items()
-                   if way == direction and fnmatch.fnmatchcase(name.casefold(), pattern.casefold())]
+        matches = [
+            port
+            for port, (name, way) in ports.items()
+            if way == direction
+            and fnmatch.fnmatchcase(name.casefold(), pattern.casefold())
+        ]
         if len(matches) != 1:
-            raise ValueError(f"Expected one {direction} port matching {pattern!r}, found {len(matches)}. "
-                             "Open REAPER with JACK and the Focusrite connected; inspect ports with pw-link -io.")
+            raise ValueError(
+                f"Expected one {direction} port matching {pattern!r}, found {len(matches)}. "
+                "Open REAPER with JACK and the Focusrite connected; inspect ports with pw-link -io."
+            )
         return matches[0]
 
     desired = set()
@@ -44,15 +65,20 @@ def plan(graph, routes):
         desired.add((output, target))
         if route["replace"] == "input":
             replace_inputs.add(target)
-            replace_inputs.update(port for port in audio_inputs if port_nodes[port] == port_nodes[target])
+            replace_inputs.update(
+                port for port in audio_inputs if port_nodes[port] == port_nodes[target]
+            )
         else:
             replace_outputs.add(output)
     if not desired:
         raise ValueError("No REAPER connections are configured")
     existing = {(output, target) for _, output, target in links}
     additions = [(ports[o][0], ports[i][0]) for o, i in sorted(desired - existing)]
-    removals = [link for link, o, i in links
-                if (i in replace_inputs or o in replace_outputs) and (o, i) not in desired]
+    removals = [
+        link
+        for link, o, i in links
+        if (i in replace_inputs or o in replace_outputs) and (o, i) not in desired
+    ]
     return additions, removals
 
 
@@ -77,24 +103,41 @@ def auto_plan(graph, routes):
     except ValueError:
         # A disconnected interface removes its ports. Follow WirePlumber's
         # current default sink for playback until the complete route returns.
-        metadata = next((o for o in graph if o["type"] == "PipeWire:Interface:Metadata"
-                         and o.get("props", {}).get("metadata.name") == "default"), {})
-        sink = next((m["value"] for m in metadata.get("metadata", [])
-                     if m.get("subject") == 0 and m.get("key") == "default.audio.sink"), {})
+        metadata = next(
+            (
+                o
+                for o in graph
+                if o["type"] == "PipeWire:Interface:Metadata"
+                and o.get("props", {}).get("metadata.name") == "default"
+            ),
+            {},
+        )
+        sink = next(
+            (
+                m["value"]
+                for m in metadata.get("metadata", [])
+                if m.get("subject") == 0 and m.get("key") == "default.audio.sink"
+            ),
+            {},
+        )
         if isinstance(sink, str):
             sink = json.loads(sink)
         if not sink or not sink.get("name"):
             return [], []
-        playback = [dict(route, input=sink["name"] + ":" + route["input"].rsplit(":", 1)[1])
-                    for route in routes if route["replace"] == "output"]
+        playback = [
+            dict(route, input=sink["name"] + ":" + route["input"].rsplit(":", 1)[1])
+            for route in routes
+            if route["replace"] == "output"
+        ]
         return plan(graph, playback)
 
 
 def watch(routes):
     # pw-dump emits one JSON array per graph change. Register the monitor
     # before reading the initial state so hotplug events cannot be missed.
-    with subprocess.Popen(["pw-dump", "--monitor", "--no-colors"],
-                          stdout=subprocess.PIPE, text=True) as events:
+    with subprocess.Popen(
+        ["pw-dump", "--monitor", "--no-colors"], stdout=subprocess.PIPE, text=True
+    ) as events:
         watched = set()
         batch = []
         for line in events.stdout:
@@ -106,7 +149,12 @@ def watch(routes):
             changed = False
             for update in updates:
                 obj_id = update["id"]
-                if update.get("type", "").rsplit(":", 1)[-1] in ("Node", "Port", "Link", "Metadata"):
+                if update.get("type", "").rsplit(":", 1)[-1] in (
+                    "Node",
+                    "Port",
+                    "Link",
+                    "Metadata",
+                ):
                     watched.add(obj_id)
                     changed = True
                 elif obj_id in watched:
@@ -116,8 +164,11 @@ def watch(routes):
             if not changed:
                 continue
             graph = json.loads(subprocess.check_output(["pw-dump"], text=True))
-            if not any(o.get("info", {}).get("props", {}).get("node.name") == "REAPER"
-                       for o in graph if o["type"] == "PipeWire:Interface:Node"):
+            if not any(
+                o.get("info", {}).get("props", {}).get("node.name") == "REAPER"
+                for o in graph
+                if o["type"] == "PipeWire:Interface:Node"
+            ):
                 continue
             try:
                 apply(*auto_plan(graph, routes))
@@ -136,7 +187,9 @@ def main():
     routes = json.loads(Path(args.config).read_text())
     if args.watch:
         sys.exit(watch(routes))
-    graph = json.loads(subprocess.run(["pw-dump"], check=True, capture_output=True, text=True).stdout)
+    graph = json.loads(
+        subprocess.run(["pw-dump"], check=True, capture_output=True, text=True).stdout
+    )
     additions, removals = plan(graph, routes)
     for output, target in additions:
         print(f"Connect: {output} -> {target}")

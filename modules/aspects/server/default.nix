@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   imports = [ ./options.nix ];
 
@@ -66,11 +71,13 @@
     '';
   };
 
-  assertions = [{
-    assertion = !config.services.openssh.enable
-      || builtins.hasAttr config.pino.user.name config.users.users;
-    message = "The Pino server user must exist before enabling SSH";
-  }];
+  assertions = [
+    {
+      assertion =
+        !config.services.openssh.enable || builtins.hasAttr config.pino.user.name config.users.users;
+      message = "The Pino server user must exist before enabling SSH";
+    }
+  ];
 
   # Server networking, filesystems, and boot policy remain host-selected.
 }

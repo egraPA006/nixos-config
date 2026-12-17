@@ -13,8 +13,10 @@ class ProvisionHostTests(unittest.TestCase):
         source = (ROOT / "modules/pino/provision/bitwarden.sh").read_text()
         source = source.replace("@configDir@", "/fixture")
         source = source.replace("@declaredCount@", "0")
-        source = source.replace("@declaredSecrets@", ":").replace("@afterDeclared@", ":")
-        mocks = '''
+        source = source.replace("@declaredSecrets@", ":").replace(
+            "@afterDeclared@", ":"
+        )
+        mocks = """
 nix() {
   printf '%s' '[{"item":"first","target":"/etc/first","units":["one.service","two.service"]},{"item":"second","target":"/etc/second","units":[]}]'
 }
@@ -27,21 +29,31 @@ bw() {
     *) return 99 ;;
   esac
 }
-'''
+"""
         with tempfile.TemporaryDirectory() as directory:
             sender = Path(directory) / "send"
-            sender.write_text("#!/bin/sh\nprintf 'SEND'\nprintf ' <%s>' \"$@\"\nprintf '\\n'\n")
+            sender.write_text(
+                "#!/bin/sh\nprintf 'SEND'\nprintf ' <%s>' \"$@\"\nprintf '\\n'\n"
+            )
             sender.chmod(0o755)
             return subprocess.run(
                 ["bash", "-c", mocks + source, "fixture", "host", *args],
-                env=dict(os.environ, BW_SESSION="synthetic", MISSING=missing, PINO_PROVISION_SEND=str(sender)),
-                capture_output=True, text=True,
+                env=dict(
+                    os.environ,
+                    BW_SESSION="synthetic",
+                    MISSING=missing,
+                    PINO_PROVISION_SEND=str(sender),
+                ),
+                capture_output=True,
+                text=True,
             )
 
     def test_sends_declared_paths_and_all_units_to_alias(self):
         result = self.run_host("mosk")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("<first> <mosk> </etc/first> <one.service> <two.service>", result.stdout)
+        self.assertIn(
+            "<first> <mosk> </etc/first> <one.service> <two.service>", result.stdout
+        )
         self.assertIn("<second> <mosk> </etc/second>", result.stdout)
         self.assertNotIn("synthetic fixture", result.stdout)
 

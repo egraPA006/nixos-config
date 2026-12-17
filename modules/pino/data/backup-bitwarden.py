@@ -12,8 +12,11 @@ import tempfile
 
 def run_bw(arguments, env, interactive=False):
     result = subprocess.run(
-        ["bw", *arguments], env=env, stdout=subprocess.PIPE,
-        stderr=None if interactive else subprocess.PIPE, check=False,
+        ["bw", *arguments],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=None if interactive else subprocess.PIPE,
+        check=False,
     )
     if result.returncode:
         # Never reproduce subprocess output: it may contain vault data.
@@ -45,9 +48,17 @@ def validate_export(data):
     try:
         value = json.loads(data)
     except (json.JSONDecodeError, UnicodeDecodeError):
-        raise ValueError("Export is not valid encrypted JSON; backup unchanged.") from None
-    if not isinstance(value, dict) or value.get("encrypted") is not True or value.get("passwordProtected") is not True:
-        raise ValueError("Export is not portable password-encrypted JSON; backup unchanged.")
+        raise ValueError(
+            "Export is not valid encrypted JSON; backup unchanged."
+        ) from None
+    if (
+        not isinstance(value, dict)
+        or value.get("encrypted") is not True
+        or value.get("passwordProtected") is not True
+    ):
+        raise ValueError(
+            "Export is not portable password-encrypted JSON; backup unchanged."
+        )
     for key in ("salt", "encKeyValidation_DO_NOT_EDIT", "data"):
         if not isinstance(value.get(key), str) or not value[key]:
             raise ValueError("Encrypted export is incomplete; backup unchanged.")
@@ -57,7 +68,9 @@ def validate_export(data):
     if value["kdfType"] == 1:
         required += ["kdfMemory", "kdfParallelism"]
     if any(type(value.get(key)) is not int or value[key] <= 0 for key in required):
-        raise ValueError("Encrypted export is missing KDF parameters; backup unchanged.")
+        raise ValueError(
+            "Encrypted export is missing KDF parameters; backup unchanged."
+        )
 
 
 def check_path(path):
@@ -72,7 +85,9 @@ def publish(target, data):
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".vault-", delete=False) as stream:
+        with tempfile.NamedTemporaryFile(
+            dir=target.parent, prefix=".vault-", delete=False
+        ) as stream:
             temporary = Path(stream.name)
             os.fchmod(stream.fileno(), 0o600)
             stream.write(data)
@@ -99,7 +114,9 @@ def backup(external, env):
     external = Path(os.path.abspath(external))
     check_path(external)
     if not external.is_dir():
-        raise ValueError("External directory must already exist and be mounted/unlocked.")
+        raise ValueError(
+            "External directory must already exist and be mounted/unlocked."
+        )
     target = external / "pino/bitwarden/vault.encrypted.json"
     check_path(target)
     if target.exists() and not target.is_file():
@@ -108,25 +125,38 @@ def backup(external, env):
     run_bw(["sync"], env)
     items = vault_json(["list", "items"], env)
     trash = vault_json(["list", "items", "--trash"], env)
-    if (not isinstance(items, list) or not isinstance(trash, list)
-            or any(not isinstance(item, dict) for item in items)):
+    if (
+        not isinstance(items, list)
+        or not isinstance(trash, list)
+        or any(not isinstance(item, dict) for item in items)
+    ):
         raise ValueError("Cannot establish vault export scope.")
     attachments = sum(len(item.get("attachments") or []) for item in items)
     organization = sum(bool(item.get("organizationId")) for item in items)
     print("Scope: active personal vault items, including notes and custom fields.")
-    print("Excluded: attachments, organization-owned items, trash, Sends and account/2FA recovery settings.")
-    print(f"Detected exclusions: {attachments} attachments, {organization} organization items, {len(trash)} trash items.")
+    print(
+        "Excluded: attachments, organization-owned items, trash, Sends and account/2FA recovery settings."
+    )
+    print(
+        f"Detected exclusions: {attachments} attachments, {organization} organization items, {len(trash)} trash items."
+    )
     if not confirm("Accept this export scope (not a complete account backup)?"):
         print("Cancelled; vault export unchanged.")
         return False
     print(f"{'Replace' if target.exists() else 'Create'}: {target}")
-    print("When prompted for the export password, enter your Bitwarden master password.")
+    print(
+        "When prompted for the export password, enter your Bitwarden master password."
+    )
     print("Check your typing: this password will be required to import the backup.")
     if not confirm("Export and apply this backup?"):
         print("Cancelled; vault export unchanged.")
         return False
     # A bare --password uses the CLI's hidden prompt, never argv or a file.
-    data = run_bw(["export", "--format", "encrypted_json", "--password", "--raw"], env, interactive=True)
+    data = run_bw(
+        ["export", "--format", "encrypted_json", "--password", "--raw"],
+        env,
+        interactive=True,
+    )
     publish(target, data)
     print("Saved password-encrypted personal vault export (0600).")
     print("Recovery: import this file as Bitwarden JSON and enter its export password.")
@@ -135,7 +165,9 @@ def backup(external, env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("external_disk", help="Existing unlocked external disk directory")
+    parser.add_argument(
+        "external_disk", help="Existing unlocked external disk directory"
+    )
     args = parser.parse_args()
     try:
         if not backup(args.external_disk, os.environ.copy()):
@@ -145,7 +177,10 @@ def main():
         return 1
     except (OSError, EOFError):
         # No exception repr: values from the vault must never reach the terminal.
-        print("Bitwarden backup did not complete. Check disk access, CLI login and export support; no unvalidated export was published.", file=sys.stderr)
+        print(
+            "Bitwarden backup did not complete. Check disk access, CLI login and export support; no unvalidated export was published.",
+            file=sys.stderr,
+        )
         return 1
     except KeyboardInterrupt:
         print("\nCancelled.", file=sys.stderr)

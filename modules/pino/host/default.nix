@@ -1,4 +1,10 @@
-{ config, lib, pkgs, pinoProvisionSend, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  pinoProvisionSend,
+  ...
+}:
 {
   imports = [ ./bootstrap.nix ];
 
@@ -30,8 +36,19 @@
           export PINO_VPN_CLIENT=${../../aspects/vpn/scripts/vpn-client.py}
           export PINO_SERVER_SECRETS=${../../aspects/server/scripts/server-secrets.py}
           export PINO_PROVISION_SEND=${pinoProvisionSend}
-          export PATH=${lib.makeBinPath [ pkgs.amneziawg-tools pkgs.bitwarden-cli pkgs.git pkgs.openssh pkgs.nix pkgs.jq ]}:"$PATH"
-          exec ${pkgs.python3.withPackages (p: [ p.bcrypt ])}/bin/python3 ${../../aspects/server/scripts/server-secrets.py} "$host" --bitwarden --rotate "$scope" --deploy "''${extra[@]}"
+          export PATH=${
+            lib.makeBinPath [
+              pkgs.amneziawg-tools
+              pkgs.bitwarden-cli
+              pkgs.git
+              pkgs.openssh
+              pkgs.nix
+              pkgs.jq
+            ]
+          }:"$PATH"
+          exec ${
+            pkgs.python3.withPackages (p: [ p.bcrypt ])
+          }/bin/python3 ${../../aspects/server/scripts/server-secrets.py} "$host" --bitwarden --rotate "$scope" --deploy "''${extra[@]}"
         '';
       };
       install = {
@@ -40,7 +57,14 @@
         script = ''
           BOOTSTRAP_CONFIG_DIR=${lib.escapeShellArg config.pino.configDir}
           BOOTSTRAP_REPOSITORY=https://github.com/egraPA006/nixos-config.git
-          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.jq ]}:"$PATH"
+          export PATH=${
+            lib.makeBinPath [
+              pkgs.git
+              pkgs.openssh
+              pkgs.nix
+              pkgs.jq
+            ]
+          }:"$PATH"
           set -- install "$@"
           ${builtins.readFile ./bootstrap.sh}
         '';
@@ -51,7 +75,14 @@
         script = ''
           BOOTSTRAP_CONFIG_DIR=${lib.escapeShellArg config.pino.configDir}
           BOOTSTRAP_REPOSITORY=https://github.com/egraPA006/nixos-config.git
-          export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.nix pkgs.jq ]}:"$PATH"
+          export PATH=${
+            lib.makeBinPath [
+              pkgs.git
+              pkgs.openssh
+              pkgs.nix
+              pkgs.jq
+            ]
+          }:"$PATH"
           set -- rescue "$@"
           ${builtins.readFile ./bootstrap.sh}
         '';

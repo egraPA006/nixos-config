@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Render public policy plus private user credentials without printing either."""
+
 import argparse
 import json
 import os
@@ -37,26 +38,65 @@ def users(kind, secret):
 def render(kind, settings, secret):
     entries = users(kind, secret)
     if kind == "xray":
-        return json.dumps({
-            "log": {"access": "none", "error": "none", "loglevel": "none"},
-            "inbounds": [{
-                "listen": "127.0.0.1", "port": settings["port"], "protocol": "vless",
-                "settings": {"decryption": "none", "clients": [
-                    {"id": key, "email": name} for name, key in entries.items()]},
-                "streamSettings": {"network": "xhttp", "security": "none",
-                                   "xhttpSettings": {"path": settings["path"], "mode": "auto"}},
-            }],
-            "outbounds": [{"tag": "internet", "protocol": "freedom"},
-                          {"tag": "blocked", "protocol": "blackhole"}],
-            "routing": {"domainStrategy": "IPIfNonMatch", "rules": [
-                {"type": "field", "ip": [
-                    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
-                    "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
-                    "224.0.0.0/4", "240.0.0.0/4", "::/128", "::1/128",
-                    "fc00::/7", "fe80::/10", "ff00::/8",
-                ], "outboundTag": "blocked"},
-            ]},
-        }) + "\n"
+        return (
+            json.dumps(
+                {
+                    "log": {"access": "none", "error": "none", "loglevel": "none"},
+                    "inbounds": [
+                        {
+                            "listen": "127.0.0.1",
+                            "port": settings["port"],
+                            "protocol": "vless",
+                            "settings": {
+                                "decryption": "none",
+                                "clients": [
+                                    {"id": key, "email": name}
+                                    for name, key in entries.items()
+                                ],
+                            },
+                            "streamSettings": {
+                                "network": "xhttp",
+                                "security": "none",
+                                "xhttpSettings": {
+                                    "path": settings["path"],
+                                    "mode": "auto",
+                                },
+                            },
+                        }
+                    ],
+                    "outbounds": [
+                        {"tag": "internet", "protocol": "freedom"},
+                        {"tag": "blocked", "protocol": "blackhole"},
+                    ],
+                    "routing": {
+                        "domainStrategy": "IPIfNonMatch",
+                        "rules": [
+                            {
+                                "type": "field",
+                                "ip": [
+                                    "0.0.0.0/8",
+                                    "10.0.0.0/8",
+                                    "100.64.0.0/10",
+                                    "127.0.0.0/8",
+                                    "169.254.0.0/16",
+                                    "172.16.0.0/12",
+                                    "192.168.0.0/16",
+                                    "224.0.0.0/4",
+                                    "240.0.0.0/4",
+                                    "::/128",
+                                    "::1/128",
+                                    "fc00::/7",
+                                    "fe80::/10",
+                                    "ff00::/8",
+                                ],
+                                "outboundTag": "blocked",
+                            },
+                        ],
+                    },
+                }
+            )
+            + "\n"
+        )
     domain = settings["tlsDomain"]
     if not re.fullmatch(r"[a-zA-Z0-9.-]+", domain):
         raise ValueError("Invalid TLS masking domain")
@@ -81,7 +121,9 @@ mask = true
 tls_emulation = true
 tls_front_dir = "tlsfront"
 [access.users]
-''' + "".join(f'{json.dumps(name)} = {json.dumps(key)}\n' for name, key in entries.items())
+''' + "".join(
+        f"{json.dumps(name)} = {json.dumps(key)}\n" for name, key in entries.items()
+    )
 
 
 def main():
@@ -92,13 +134,19 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        content = render(args.kind, json.loads(args.settings.read_text()),
-                         json.loads(args.credentials.read_text()))
+        content = render(
+            args.kind,
+            json.loads(args.settings.read_text()),
+            json.loads(args.credentials.read_text()),
+        )
         os.umask(0o077)
         args.output.write_text(content)
         args.output.chmod(0o600)
     except (OSError, ValueError, KeyError, TypeError):
-        print("Invalid proxy credentials or runtime configuration; no secret values logged", file=sys.stderr)
+        print(
+            "Invalid proxy credentials or runtime configuration; no secret values logged",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

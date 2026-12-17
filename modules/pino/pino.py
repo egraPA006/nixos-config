@@ -1,4 +1,5 @@
 """Dispatch Pino commands declared by NixOS modules."""
+
 import json
 import os
 import sys
@@ -36,12 +37,16 @@ def main(manifest, args):
         if len(args) > 1:
             sys.exit(f"{command}: help must be the final argument")
         help_for(command, node)
-    elif not args and (not handler or (node["commands"] and not node["runWithoutArgs"])):
+    elif not args and (
+        not handler or (node["commands"] and not node["runWithoutArgs"])
+    ):
         help_for(command, node)
     elif handler and (not args or node["usage"]):
         os.execv(handler, [handler, *path[handler_depth:], *args])
     else:
-        sys.exit(f"{command}: unknown argument {args[0]!r}. Run '{command} help' for usage.")
+        sys.exit(
+            f"{command}: unknown argument {args[0]!r}. Run '{command} help' for usage."
+        )
 
 
 if __name__ == "__main__":

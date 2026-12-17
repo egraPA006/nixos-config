@@ -1,13 +1,19 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  osScript = builtins.replaceStrings
-    [ "@configDir@" "@pinoUser@" "@runuser@" ]
-    [
-      (lib.escapeShellArg config.pino.configDir)
-      (lib.escapeShellArg config.pino.user.name)
-      "${pkgs.util-linux}/bin/runuser"
-    ]
-    (builtins.readFile ./os.sh);
+  osScript =
+    builtins.replaceStrings
+      [ "@configDir@" "@pinoUser@" "@runuser@" ]
+      [
+        (lib.escapeShellArg config.pino.configDir)
+        (lib.escapeShellArg config.pino.user.name)
+        "${pkgs.util-linux}/bin/runuser"
+      ]
+      (builtins.readFile ./os.sh);
 in
 {
   imports = [
@@ -49,7 +55,8 @@ in
             mapfile -t _art < <(
             ${builtins.readFile ./pino-art.sh}
             )
-          '' + builtins.readFile ./pino-info.sh;
+          ''
+          + builtins.readFile ./pino-info.sh;
         };
       };
       helpText = ''

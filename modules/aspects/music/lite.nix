@@ -3,19 +3,21 @@
 # PipeWire and low-latency settings come from the shared music base.
 { config, pkgs, ... }:
 let
-  cfg        = config.pino.musicLite;
-  ampsDir    = "${cfg.localDir}/amps";
-  pluginUri  = "http://github.com/mikeoliphant/neural-amp-modeler-lv2";
+  cfg = config.pino.musicLite;
+  ampsDir = "${cfg.localDir}/amps";
+  pluginUri = "http://github.com/mikeoliphant/neural-amp-modeler-lv2";
   modelParam = "${pluginUri}#model";
 in
 {
   imports = [ ./lite-options.nix ];
 
   config = {
-    assertions = [{
-      assertion = !(config.pino ? musicFull);
-      message = "Choose one music stack per host (music-lite or music-full).";
-    }];
+    assertions = [
+      {
+        assertion = !(config.pino ? musicFull);
+        message = "Choose one music stack per host (music-lite or music-full).";
+      }
+    ];
     environment.systemPackages = with pkgs; [
       neural-amp-modeler-lv2
       jalv

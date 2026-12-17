@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.pino.assettoCorsa;
   archiveType = lib.types.submodule {
@@ -23,15 +28,33 @@ let
       };
     };
   };
-  manifest = pkgs.writeText "assetto-corsa.json" (builtins.toJSON (cfg // {
-    fontsDir = "${pkgs.corefonts}/share/fonts/truetype";
-  }));
+  manifest = pkgs.writeText "assetto-corsa.json" (
+    builtins.toJSON (
+      cfg
+      // {
+        fontsDir = "${pkgs.corefonts}/share/fonts/truetype";
+      }
+    )
+  );
   runner = pkgs.writeShellScriptBin "assetto-corsa-setup" ''
-    export PATH=${lib.makeBinPath [ pkgs.curl pkgs.protontricks pkgs.procps ]}:"$PATH"
-    export STEAM_EXTRA_COMPAT_TOOLS_PATHS=${lib.escapeShellArg (lib.concatStringsSep ":" (map (p: toString (p.steamcompattool or p)) config.programs.steam.extraCompatPackages))}"''${STEAM_EXTRA_COMPAT_TOOLS_PATHS:+:$STEAM_EXTRA_COMPAT_TOOLS_PATHS}"
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.curl
+        pkgs.protontricks
+        pkgs.procps
+      ]
+    }:"$PATH"
+    export STEAM_EXTRA_COMPAT_TOOLS_PATHS=${
+      lib.escapeShellArg (
+        lib.concatStringsSep ":" (
+          map (p: toString (p.steamcompattool or p)) config.programs.steam.extraCompatPackages
+        )
+      )
+    }"''${STEAM_EXTRA_COMPAT_TOOLS_PATHS:+:$STEAM_EXTRA_COMPAT_TOOLS_PATHS}"
     exec ${pkgs.python3}/bin/python3 ${./scripts/assetto-corsa.py} ${manifest} "$@"
   '';
-in {
+in
+{
   options.pino.assettoCorsa = {
     gameDir = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -50,7 +73,12 @@ in {
     };
     winetricks = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "dotnet48" "d3dcompiler_47" "d3dx11_43" "win10" ];
+      default = [
+        "dotnet48"
+        "d3dcompiler_47"
+        "d3dx11_43"
+        "win10"
+      ];
       description = "Runtime fixes checked against the game's winetricks.log; only missing components are installed. Windows 10 mode is restored after runtime installation.";
     };
     contentManager = lib.mkOption {
@@ -67,42 +95,42 @@ in {
     };
     mods = lib.mkOption {
       type = lib.types.listOf archiveType;
-      default = [];
+      default = [ ];
       description = "Additional ZIP mods applied in order after CSP (Pure, tracks, cars).";
     };
     videoSettings = lib.mkOption {
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
-      default = {};
+      default = { };
       description = "INI settings merged by graphics; resolution, controls and undeclared keys are preserved.";
     };
     weatherSettings = lib.mkOption {
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
-      default = {};
+      default = { };
       description = "Settings merged into the user's CSP weather_fx.ini by graphics.";
     };
     settings = lib.mkOption {
       type = lib.types.attrsOf (lib.types.attrsOf (lib.types.attrsOf lib.types.str));
-      default = {};
+      default = { };
       description = "Game cfg-relative INI files merged on setup (assists, controls and CSP effects). Undeclared keys are preserved.";
     };
     quickDrivePreset = lib.mkOption {
-      type = lib.types.nullOr (pkgs.formats.json {}).type;
+      type = lib.types.nullOr (pkgs.formats.json { }).type;
       default = null;
       description = "Optional Content Manager Quick Drive preset, installed as Pino Drift.cmpreset.";
     };
     quickDrivePresets = lib.mkOption {
-      type = lib.types.attrsOf (pkgs.formats.json {}).type;
-      default = {};
+      type = lib.types.attrsOf (pkgs.formats.json { }).type;
+      default = { };
       description = "Named Content Manager Quick Drive presets; names may include subfolders. Undeclared presets are preserved.";
     };
     extendedPhysicsCars = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[a-zA-Z0-9_-]+");
-      default = [];
+      default = [ ];
       description = "Car IDs for which CM enables extended physics, including CSP wet tyre behavior.";
     };
     roadTyreCompounds = lib.mkOption {
       type = lib.types.attrsOf lib.types.ints.unsigned;
-      default = {};
+      default = { };
       description = "Per-car road tyre compound indices selected once in the offline pre-drive menu by a small CSP app. Other setup values are preserved.";
     };
     disableWindowsTransparency = lib.mkOption {
@@ -115,19 +143,39 @@ in {
   config = {
     pino.artifacts.assetto-corsa.target = "${cfg.stateDir}/installs";
     pino.populate.steps.assetto-corsa = {
-      command = [ "${runner}/bin/assetto-corsa-setup" "setup" ];
+      command = [
+        "${runner}/bin/assetto-corsa-setup"
+        "setup"
+      ];
       requiresSession = true;
       requiredMount = config.pino.artifacts.assetto-corsa.requiredMount;
-      prerequisite = ''exec ${runner}/bin/assetto-corsa-setup check'';
+      prerequisite = "exec ${runner}/bin/assetto-corsa-setup check";
     };
     # Defaults belong on individual keys so selecting a filter does not replace
     # the rest of the base preset through the attrsOf option's default priority.
     pino.assettoCorsa.videoSettings = lib.mapAttrs (_: lib.mapAttrs (_: lib.mkDefault)) {
-      VIDEO = { ANISOTROPIC = "16"; AASAMPLES = "4"; SHADOW_MAP_SIZE = "2048"; };
-      EFFECTS = { MOTION_BLUR = "0"; };
-      CUBEMAP = { SIZE = "1024"; FACES_PER_FRAME = "1"; };
-      MIRROR = { SIZE = "1024"; HQ = "1"; };
-      POST_PROCESS = { ENABLED = "1"; QUALITY = "4"; GLARE = "3"; DOF = "0"; };
+      VIDEO = {
+        ANISOTROPIC = "16";
+        AASAMPLES = "4";
+        SHADOW_MAP_SIZE = "2048";
+      };
+      EFFECTS = {
+        MOTION_BLUR = "0";
+      };
+      CUBEMAP = {
+        SIZE = "1024";
+        FACES_PER_FRAME = "1";
+      };
+      MIRROR = {
+        SIZE = "1024";
+        HQ = "1";
+      };
+      POST_PROCESS = {
+        ENABLED = "1";
+        QUALITY = "4";
+        GLARE = "3";
+        DOF = "0";
+      };
     };
     environment.systemPackages = [ runner ];
     pino.subcommands.desktop.description = "Desktop applications and services";

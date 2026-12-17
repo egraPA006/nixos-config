@@ -1,5 +1,13 @@
 # Shared service hardening and CLI for runtime-only proxy credentials.
-{ config, lib, pkgs, name, settings, package, arguments }:
+{
+  config,
+  lib,
+  pkgs,
+  name,
+  settings,
+  package,
+  arguments,
+}:
 let
   credential = "/etc/pino/${name}/users.json";
   runtimeConfig = "/run/pino-${name}/config.${if name == "xray" then "json" else "toml"}";
@@ -16,12 +24,15 @@ let
       fi
     ''}
   '';
-in {
-  pino.provision.secrets = [{
-    item = "pino-${name}-${config.networking.hostName}";
-    target = credential;
-    units = [ "${name}.service" ];
-  }];
+in
+{
+  pino.provision.secrets = [
+    {
+      item = "pino-${name}-${config.networking.hostName}";
+      target = credential;
+      units = [ "${name}.service" ];
+    }
+  ];
   systemd.services.${name} = {
     description = "Pino ${name} proxy";
     wantedBy = [ "multi-user.target" ];
@@ -51,7 +62,11 @@ in {
       ProtectKernelModules = true;
       ProtectControlGroups = true;
       RestrictSUIDSGID = true;
-      RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" ];
+      RestrictAddressFamilies = [
+        "AF_UNIX"
+        "AF_INET"
+        "AF_INET6"
+      ];
       CapabilityBoundingSet = "";
       # Upstream errors may include parsed credentials. Expose status via systemd,
       # never save proxy-generated connection URLs or config fragments to journal.
@@ -64,14 +79,17 @@ in {
     commands = {
       status.description = "Show service state";
       logs.description = "Show systemd lifecycle events (proxy payload logging is disabled)";
-    } // lib.optionalAttrs (name == "xray") {
+    }
+    // lib.optionalAttrs (name == "xray") {
       users.description = "List configured user names";
     };
     script = ''
       case "''${1:-}" in
         status) systemctl status ${name} --no-pager ;;
         logs) journalctl -u ${name} -n 100 --no-pager ;;
-        ${lib.optionalString (name == "xray") ''users) sudo ${pkgs.python3}/bin/python3 -c 'import hashlib,json,sys; data=json.load(open(sys.argv[1])); [print(name,hashlib.sha256(value.encode()).hexdigest(),sep="\t") for name,value in sorted(data["users"].items())]' ${credential} ;;''}
+        ${lib.optionalString (name == "xray")
+          ''users) sudo ${pkgs.python3}/bin/python3 -c 'import hashlib,json,sys; data=json.load(open(sys.argv[1])); [print(name,hashlib.sha256(value.encode()).hexdigest(),sep="\t") for name,value in sorted(data["users"].items())]' ${credential} ;;''
+        }
         *) echo "Run 'pino server ${name} help' for usage." >&2; exit 1 ;;
       esac
     '';

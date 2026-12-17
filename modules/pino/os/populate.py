@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Populate an installed host using its declarative profile setup steps."""
+
 import argparse
 import fcntl
 import json
@@ -27,7 +28,10 @@ def populate(config, disk=None, runner=execute):
     if disk and config["artifactRestore"]:
         print("\nArtifacts: compare disk and local installers", flush=True)
         status = runner([*config["artifactRestore"], str(disk)])
-        record("Artifacts", "ready" if status == 0 else "pending" if status == 2 else "failed")
+        record(
+            "Artifacts",
+            "ready" if status == 0 else "pending" if status == 2 else "failed",
+        )
 
     for name, step in config["steps"].items():
         print(f"\n{name}", flush=True)
@@ -36,7 +40,9 @@ def populate(config, disk=None, runner=execute):
             print(f"Mount {mount}, then run populate again.")
             record(name, "pending")
             continue
-        if step.get("requiresSession") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        if step.get("requiresSession") and not (
+            os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+        ):
             print("Log in to the graphical desktop and run populate from its terminal.")
             record(name, "pending")
             continue
@@ -65,10 +71,16 @@ def main():
     args = parser.parse_args()
     config = json.loads(args.manifest.read_text())
     if pwd.getpwuid(os.getuid()).pw_name != config["user"]:
-        parser.error(f"Run as {config['user']}, without sudo; setup requests sudo when needed.")
+        parser.error(
+            f"Run as {config['user']}, without sudo; setup requests sudo when needed."
+        )
     if args.disk and not args.disk.is_dir():
-        parser.error("The external disk directory does not exist; mount/unlock it first.")
-    state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "pino"
+        parser.error(
+            "The external disk directory does not exist; mount/unlock it first."
+        )
+    state = (
+        Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "pino"
+    )
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (state / "populate.lock").open("w") as lock:
         try:

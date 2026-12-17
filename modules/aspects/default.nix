@@ -1,4 +1,9 @@
-{ den, inputs, lib, ... }:
+{
+  den,
+  inputs,
+  lib,
+  ...
+}:
 {
   den.default.includes = [
     den.batteries.hostname
@@ -22,9 +27,13 @@
       includes = [
         ({ host, ... }: {
           nixos.pino.user.name = lib.mkDefault (
-            let users = builtins.attrValues host.users;
-            in if builtins.length users == 1 then (builtins.head users).userName
-            else throw "Set pino.user.name explicitly on ${host.name} unless exactly one Den user is declared"
+            let
+              users = builtins.attrValues host.users;
+            in
+            if builtins.length users == 1 then
+              (builtins.head users).userName
+            else
+              throw "Set pino.user.name explicitly on ${host.name} unless exactly one Den user is declared"
           );
         })
       ];

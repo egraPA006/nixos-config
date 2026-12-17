@@ -1,4 +1,17 @@
-{ appimageTools, autoPatchelfHook, bash, fetchurl, gtk3, lib, libepoxy, libgcrypt, procps, python3, stdenv, zlib }:
+{
+  appimageTools,
+  autoPatchelfHook,
+  bash,
+  fetchurl,
+  gtk3,
+  lib,
+  libepoxy,
+  libgcrypt,
+  procps,
+  python3,
+  stdenv,
+  zlib,
+}:
 
 let
   pname = "clashmi";
@@ -13,7 +26,13 @@ stdenv.mkDerivation {
   inherit pname version;
   src = contents;
   nativeBuildInputs = [ autoPatchelfHook ];
-  buildInputs = [ gtk3 libepoxy libgcrypt stdenv.cc.cc.lib zlib ];
+  buildInputs = [
+    gtk3
+    libepoxy
+    libgcrypt
+    stdenv.cc.cc.lib
+    zlib
+  ];
   installPhase = ''
     runHook preInstall
     mkdir -p "$out/opt/clashmi" "$out/bin"

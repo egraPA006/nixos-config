@@ -9,6 +9,9 @@
       type = lib.types.strMatching "/[a-zA-Z0-9/_-]+";
       default = "/pino-xhttp";
     };
-    port = lib.mkOption { type = lib.types.port; default = 10080; };
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 10080;
+    };
   };
 }

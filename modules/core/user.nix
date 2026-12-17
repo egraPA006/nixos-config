@@ -2,8 +2,8 @@
 
 let
   shellAliases = {
-    ll  = "ls -la";
-    la  = "ls -A";
+    ll = "ls -la";
+    la = "ls -A";
     ".." = "cd ..";
     "..." = "cd ../..";
   };

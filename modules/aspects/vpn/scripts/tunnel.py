@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """System tunnel supervisor and application routing for Pino desktops."""
+
 import argparse
 import copy
 import json
@@ -33,25 +34,53 @@ def write_json(path, value):
 
 def read_policy():
     path = STATE / "split.json"
-    return json.loads(path.read_text()) if path.exists() else {"default": "vpn", "apps": {}}
+    return (
+        json.loads(path.read_text())
+        if path.exists()
+        else {"default": "vpn", "apps": {}}
+    )
 
 
 def app_rule(application, outbound):
     if application.startswith("/"):
         return {"process_path": [application], "action": "route", "outbound": outbound}
     # Nix wrappers commonly exec a hidden binary with a -wrapped suffix.
-    return {"process_path_regex": [r"/(?:\.)?" + re.escape(application) + r"(?:-wrapped)?$"],
-            "action": "route", "outbound": outbound}
+    return {
+        "process_path_regex": [
+            r"/(?:\.)?" + re.escape(application) + r"(?:-wrapped)?$"
+        ],
+        "action": "route",
+        "outbound": outbound,
+    }
 
 
 def router_config(kind, interface, physical, policy, profile_dns=False):
-    if policy.get("default") not in ("vpn", "direct") or not isinstance(policy.get("apps"), dict):
+    if policy.get("default") not in ("vpn", "direct") or not isinstance(
+        policy.get("apps"), dict
+    ):
         raise ValueError("Invalid split policy")
-    direct = {"type": "direct", "tag": "direct", "bind_interface": physical,
-              "routing_mark": DIRECT_MARK}
-    vpn = ({"type": "direct", "tag": "vpn", "bind_interface": interface, "routing_mark": VPN_MARK}
-           if kind == "awg" else {"type": "socks", "tag": "vpn", "server": "127.0.0.1",
-                                  "server_port": 10808, "version": "5"})
+    direct = {
+        "type": "direct",
+        "tag": "direct",
+        "bind_interface": physical,
+        "routing_mark": DIRECT_MARK,
+    }
+    vpn = (
+        {
+            "type": "direct",
+            "tag": "vpn",
+            "bind_interface": interface,
+            "routing_mark": VPN_MARK,
+        }
+        if kind == "awg"
+        else {
+            "type": "socks",
+            "tag": "vpn",
+            "server": "127.0.0.1",
+            "server_port": 10808,
+            "version": "5",
+        }
+    )
     # In split mode the system resolver remains on the physical network.
     full_vpn = policy["default"] == "vpn" and not policy["apps"]
     dns_outbound = "vpn" if kind == "awg" and full_vpn and profile_dns else "direct"
@@ -60,26 +89,46 @@ def router_config(kind, interface, physical, policy, profile_dns=False):
         rules.append({"ip_version": 6, "action": "reject"})
     rules.append({"port": 53, "action": "route", "outbound": dns_outbound})
     for application, outbound in policy["apps"].items():
-        if not isinstance(application, str) or not application or outbound not in ("vpn", "direct"):
+        if (
+            not isinstance(application, str)
+            or not application
+            or outbound not in ("vpn", "direct")
+        ):
             raise ValueError("Invalid application rule")
         rule = app_rule(application, outbound)
         if kind == "awg" and outbound == "vpn":
             # The server AWG profile has IPv4 only. Never fall back to IPv6 WAN.
-            reject = {key: value for key, value in rule.items() if key not in ("action", "outbound")}
+            reject = {
+                key: value
+                for key, value in rule.items()
+                if key not in ("action", "outbound")
+            }
             rules.append({**reject, "ip_version": 6, "action": "reject"})
         rules.append(rule)
     if kind == "awg" and policy["default"] == "vpn":
         rules.append({"ip_version": 6, "action": "reject"})
     return {
         "log": {"disabled": True},
-        "inbounds": [{"type": "tun", "tag": "tun", "interface_name": "pino-tun",
-                      "address": ["172.31.255.1/30", "fdfe:7069:6e6f::1/126"],
-                      "dns_mode": "disabled",
-                      "auto_route": True, "strict_route": True, "stack": "mixed",
-                      "iproute2_table_index": 2022, "iproute2_rule_index": 9000}],
+        "inbounds": [
+            {
+                "type": "tun",
+                "tag": "tun",
+                "interface_name": "pino-tun",
+                "address": ["172.31.255.1/30", "fdfe:7069:6e6f::1/126"],
+                "dns_mode": "disabled",
+                "auto_route": True,
+                "strict_route": True,
+                "stack": "mixed",
+                "iproute2_table_index": 2022,
+                "iproute2_rule_index": 9000,
+            }
+        ],
         "outbounds": [direct, vpn],
-        "route": {"rules": rules, "final": policy["default"],
-                  "default_interface": physical},
+        "route": {
+            "rules": rules,
+            "final": policy["default"],
+            "default_interface": physical,
+        },
     }
 
 
@@ -124,19 +173,35 @@ def xray_config(config, physical, resolve=socket.getaddrinfo):
     # Only accept the client shape produced by xray-client.py; ignore extra
     # listeners/routing from imported records when running a system tunnel.
     outbound = result["outbounds"][0]
-    if outbound["protocol"] != "vless" or outbound["streamSettings"]["network"] != "xhttp":
+    if (
+        outbound["protocol"] != "vless"
+        or outbound["streamSettings"]["network"] != "xhttp"
+    ):
         raise ValueError("Expected a VLESS/XHTTP client")
     stream = outbound["streamSettings"]
-    if stream.get("security") != "tls" or stream["tlsSettings"].get("allowInsecure", False):
+    if stream.get("security") != "tls" or stream["tlsSettings"].get(
+        "allowInsecure", False
+    ):
         raise ValueError("Xray client requires verified TLS")
     server = outbound["settings"]["vnext"][0]
     # Bootstrap DNS before TUN is up; TLS SNI and XHTTP host stay unchanged.
-    address = resolve(server["address"], server["port"], socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+    address = resolve(
+        server["address"], server["port"], socket.AF_INET, socket.SOCK_STREAM
+    )[0][4][0]
     server["address"] = address
     stream["sockopt"] = {"mark": DIRECT_MARK, "interface": physical}
-    return {"log": {"access": "none", "error": "none", "loglevel": "none"},
-            "inbounds": [{"listen": "127.0.0.1", "port": 10808, "protocol": "socks",
-                          "settings": {"auth": "noauth", "udp": True}}], "outbounds": [outbound]}
+    return {
+        "log": {"access": "none", "error": "none", "loglevel": "none"},
+        "inbounds": [
+            {
+                "listen": "127.0.0.1",
+                "port": 10808,
+                "protocol": "socks",
+                "settings": {"auth": "noauth", "udp": True},
+            }
+        ],
+        "outbounds": [outbound],
+    }
 
 
 def check_router_resources():
@@ -144,10 +209,16 @@ def check_router_resources():
         raise ValueError("pino-tun is already in use")
     for family in ("-4", "-6"):
         rules = json.loads(run("ip", family, "-j", "rule", "show").stdout)
-        if any(rule.get("priority") in (100, 101) or 9000 <= rule.get("priority", -1) <= 9010 for rule in rules):
+        if any(
+            rule.get("priority") in (100, 101)
+            or 9000 <= rule.get("priority", -1) <= 9010
+            for rule in rules
+        ):
             raise ValueError("Reserved Pino routing priorities are already in use")
         for table in ("2022", "2025"):
-            if run("ip", family, "route", "show", "table", table, check=False).stdout.strip():
+            if run(
+                "ip", family, "route", "show", "table", table, check=False
+            ).stdout.strip():
                 raise ValueError("Reserved Pino routing table is already in use")
 
 
@@ -173,12 +244,50 @@ def cleanup_owned():
     validate_connection(kind, name)
     cleanup_router()
     for family in ("-4", "-6"):
-        run("ip", family, "rule", "del", "priority", "100", "fwmark", str(DIRECT_MARK), "lookup", "main", check=False)
+        run(
+            "ip",
+            family,
+            "rule",
+            "del",
+            "priority",
+            "100",
+            "fwmark",
+            str(DIRECT_MARK),
+            "lookup",
+            "main",
+            check=False,
+        )
     if kind == "awg":
-        run("ip", "-4", "rule", "del", "priority", "101", "fwmark", str(VPN_MARK), "lookup", str(VPN_MARK), check=False)
-        run("ip", "-4", "route", "del", "default", "dev", name, "table", str(VPN_MARK), check=False)
+        run(
+            "ip",
+            "-4",
+            "rule",
+            "del",
+            "priority",
+            "101",
+            "fwmark",
+            str(VPN_MARK),
+            "lookup",
+            str(VPN_MARK),
+            check=False,
+        )
+        run(
+            "ip",
+            "-4",
+            "route",
+            "del",
+            "default",
+            "dev",
+            name,
+            "table",
+            str(VPN_MARK),
+            check=False,
+        )
         path = RUNTIME / f"{name}.conf"
-        if path.exists() and run("ip", "link", "show", name, check=False).returncode == 0:
+        if (
+            path.exists()
+            and run("ip", "link", "show", name, check=False).returncode == 0
+        ):
             run("awg-quick", "down", str(path), check=False)
     ownership.unlink()
 
@@ -194,11 +303,16 @@ def serve():
         raise ValueError("No physical IPv4 default route")
     physical = routes[0]["dev"]
     RUNTIME.mkdir(mode=0o700, parents=True, exist_ok=True)
-    config = xray_config(json.loads(Path(f"/etc/pino/xray-client/{name}.json").read_text()), physical)
+    config = xray_config(
+        json.loads(Path(f"/etc/pino/xray-client/{name}.json").read_text()), physical
+    )
     write_json(RUNTIME / "xray.json", config)
     run("xray", "run", "-test", "-config", str(RUNTIME / "xray.json"))
-    child = subprocess.Popen(["xray", "run", "-config", str(RUNTIME / "xray.json")],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    child = subprocess.Popen(
+        ["xray", "run", "-config", str(RUNTIME / "xray.json")],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     stopping = False
 
     def stop(_signum, _frame):
@@ -212,17 +326,17 @@ def serve():
             if child.poll() is not None:
                 raise ValueError("Xray client exited during startup")
             try:
-                with socket.create_connection(("127.0.0.1", 10808), timeout=.1):
+                with socket.create_connection(("127.0.0.1", 10808), timeout=0.1):
                     break
             except OSError:
-                time.sleep(.05)
+                time.sleep(0.05)
         else:
             raise ValueError("Xray SOCKS listener did not start")
         run("systemd-notify", "--ready")
         while not stopping:
             if child.poll() is not None:
                 raise ValueError("Xray client exited")
-            time.sleep(.2)
+            time.sleep(0.2)
     finally:
         child.terminate()
         try:
@@ -233,13 +347,27 @@ def serve():
 
 
 def validate_connection(kind, name):
-    if kind not in ("awg", "xray") or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,14}", name):
+    if kind not in ("awg", "xray") or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_-]{0,14}", name
+    ):
         raise ValueError("Invalid tunnel connection")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["serve", "cleanup", "connect", "disconnect", "status", "split", "list", "active-awg"])
+    parser.add_argument(
+        "operation",
+        choices=[
+            "serve",
+            "cleanup",
+            "connect",
+            "disconnect",
+            "status",
+            "split",
+            "list",
+            "active-awg",
+        ],
+    )
     parser.add_argument("args", nargs="*")
     args = parser.parse_args()
     os.umask(0o077)
@@ -257,7 +385,11 @@ def main():
             validate_connection(kind, name)
             if kind != "xray":
                 raise ValueError("AWG must use the direct AmneziaWG service")
-            path = Path(f"/etc/amneziawg/{name}.conf" if kind == "awg" else f"/etc/pino/xray-client/{name}.json")
+            path = Path(
+                f"/etc/amneziawg/{name}.conf"
+                if kind == "awg"
+                else f"/etc/pino/xray-client/{name}.json"
+            )
             if not path.is_file():
                 raise ValueError("Connection is not provisioned locally")
             write_json(STATE / "selected.json", {"kind": kind, "name": name})
@@ -268,7 +400,9 @@ def main():
                 if len(args.args) != 2:
                     raise ValueError("disconnect expects an optional kind/name pair")
                 path = STATE / "selected.json"
-                if not path.exists() or json.loads(path.read_text()) != dict(zip(("kind", "name"), args.args)):
+                if not path.exists() or json.loads(path.read_text()) != dict(
+                    zip(("kind", "name"), args.args)
+                ):
                     return 0
             run("systemctl", "stop", SERVICE)
             (STATE / "selected.json").unlink(missing_ok=True)
@@ -278,22 +412,39 @@ def main():
             print(run("systemctl", "is-active", SERVICE, check=False).stdout.strip())
         elif args.operation == "active-awg":
             selected = json.loads((STATE / "selected.json").read_text())
-            if selected["kind"] != "awg" or run("systemctl", "is-active", "--quiet", SERVICE, check=False).returncode:
+            if (
+                selected["kind"] != "awg"
+                or run(
+                    "systemctl", "is-active", "--quiet", SERVICE, check=False
+                ).returncode
+            ):
                 raise ValueError("No active AWG tunnel")
             print(selected["name"])
         elif args.operation == "list":
             kind = args.args[0] if args.args else "awg"
             if kind not in ("awg", "xray"):
                 raise ValueError("Invalid tunnel kind")
-            directory, suffix = ((Path("/etc/amneziawg"), ".conf") if kind == "awg"
-                                 else (Path("/etc/pino/xray-client"), ".json"))
+            directory, suffix = (
+                (Path("/etc/amneziawg"), ".conf")
+                if kind == "awg"
+                else (Path("/etc/pino/xray-client"), ".json")
+            )
             selected_path = STATE / "selected.json"
-            selected = json.loads(selected_path.read_text()) if selected_path.exists() else {}
-            active = run("systemctl", "is-active", "--quiet", SERVICE, check=False).returncode == 0
+            selected = (
+                json.loads(selected_path.read_text()) if selected_path.exists() else {}
+            )
+            active = (
+                run(
+                    "systemctl", "is-active", "--quiet", SERVICE, check=False
+                ).returncode
+                == 0
+            )
             print(f"{'CONNECTION':18} {'ACTIVE':10} AUTOSTART")
             for path in sorted(directory.glob("*" + suffix)):
                 match = selected == {"kind": kind, "name": path.stem}
-                print(f"{path.stem:18} {('yes' if match and active else 'no'):10} {'yes' if match else 'no'}")
+                print(
+                    f"{path.stem:18} {('yes' if match and active else 'no'):10} {'yes' if match else 'no'}"
+                )
         elif args.operation == "split":
             policy = read_policy()
             action = args.args[0] if args.args else "list"
@@ -306,9 +457,17 @@ def main():
                 policy = {"default": "vpn", "apps": {}}
             elif action in ("vpn", "direct") and len(args.args) == 1:
                 policy["default"] = action
-            elif action == "default" and len(args.args) == 2 and args.args[1] in ("vpn", "direct"):
+            elif (
+                action == "default"
+                and len(args.args) == 2
+                and args.args[1] in ("vpn", "direct")
+            ):
                 policy["default"] = args.args[1]
-            elif action == "add" and len(args.args) == 3 and args.args[1] in ("vpn", "direct"):
+            elif (
+                action == "add"
+                and len(args.args) == 3
+                and args.args[1] in ("vpn", "direct")
+            ):
                 application = args.args[2]
                 if not application or any(ord(c) < 32 for c in application):
                     raise ValueError("Invalid application")
@@ -316,19 +475,35 @@ def main():
             elif action == "remove" and len(args.args) == 2:
                 policy["apps"].pop(args.args[1], None)
             else:
-                print("Usage: pino vpn split [list | on | off | vpn | direct | default vpn/direct | add vpn/direct executable | remove executable]", file=sys.stderr)
+                print(
+                    "Usage: pino vpn split [list | on | off | vpn | direct | default vpn/direct | add vpn/direct executable | remove executable]",
+                    file=sys.stderr,
+                )
                 return 1
             write_json(STATE / "split.json", policy)
-            if run("systemctl", "is-active", "--quiet", SERVICE, check=False).returncode == 0:
+            if (
+                run(
+                    "systemctl", "is-active", "--quiet", SERVICE, check=False
+                ).returncode
+                == 0
+            ):
                 run("systemctl", "restart", SERVICE)
-            print("Application routing updated; reconnect existing application sessions")
+            print(
+                "Application routing updated; reconnect existing application sessions"
+            )
         return 0
     except ValueError:
-        print("Invalid or conflicting tunnel configuration; check the selected connection and split rules.", file=sys.stderr)
+        print(
+            "Invalid or conflicting tunnel configuration; check the selected connection and split rules.",
+            file=sys.stderr,
+        )
         return 1
     except (KeyError, IndexError, TypeError, OSError, subprocess.CalledProcessError):
         # Subprocess diagnostics/config parsing can contain private credentials.
-        print("Tunnel operation failed; check provisioned configs, network and systemd lifecycle status. Secret output suppressed.", file=sys.stderr)
+        print(
+            "Tunnel operation failed; check provisioned configs, network and systemd lifecycle status. Secret output suppressed.",
+            file=sys.stderr,
+        )
         return 1
 
 

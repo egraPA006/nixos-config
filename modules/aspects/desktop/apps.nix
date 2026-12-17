@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   clashmi = pkgs.callPackage ../../../pkgs/clashmi { };
   clashmiTmpfiles = pkgs.writeText "clashmi-tmpfiles.conf" ''
@@ -28,10 +33,12 @@ in
     ];
   };
 
-  pino.provision.userSecrets = [{
-    item = "pino-clashmi-subscription";
-    target = "${config.pino.user.home}/.config/pino/clashmi-subscription";
-  }];
+  pino.provision.userSecrets = [
+    {
+      item = "pino-clashmi-subscription";
+      target = "${config.pino.user.home}/.config/pino/clashmi-subscription";
+    }
+  ];
 
   environment.systemPackages = with pkgs; [
     telegram-desktop

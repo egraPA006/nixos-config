@@ -5,5 +5,6 @@
   pino.server = {
     domain = "egrapa.com";
     acmeEmail = "admin@egrapa.com";
-  } // builtins.fromJSON (builtins.readFile ./proxies.json);
+  }
+  // builtins.fromJSON (builtins.readFile ./proxies.json);
 }

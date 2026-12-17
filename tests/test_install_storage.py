@@ -1,4 +1,5 @@
 """Exercise destructive storage planning using regular files and fake commands only."""
+
 import os
 from pathlib import Path
 import subprocess
@@ -9,7 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class StorageTests(unittest.TestCase):
-    def run_partition(self, keep=True, answer="erase re-1\n", label="pino-fast", duplicate=False, mounted=""):
+    def run_partition(
+        self,
+        keep=True,
+        answer="erase re-1\n",
+        label="pino-fast",
+        duplicate=False,
+        mounted="",
+    ):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             binaries = root / "bin"
@@ -19,7 +27,7 @@ class StorageTests(unittest.TestCase):
                 disk.touch()
             calls = root / "calls"
             stub = binaries / "stub"
-            stub.write_text('''#!/usr/bin/env bash
+            stub.write_text("""#!/usr/bin/env bash
 set -eu
 name="${0##*/}"
 case "$name" in
@@ -44,20 +52,48 @@ case "$name" in
     esac ;;
   *) printf '%s %s\\n' "$name" "$*" >> "$CALLS" ;;
 esac
-''')
+""")
             stub.chmod(0o755)
-            for name in ("id", "lsblk", "findmnt", "sgdisk", "wipefs", "partprobe", "udevadm",
-                         "mkfs.vfat", "mkfs.ext4", "mount", "install"):
+            for name in (
+                "id",
+                "lsblk",
+                "findmnt",
+                "sgdisk",
+                "wipefs",
+                "partprobe",
+                "udevadm",
+                "mkfs.vfat",
+                "mkfs.ext4",
+                "mount",
+                "install",
+            ):
                 (binaries / name).symlink_to(stub)
             # Keep all production control flow; substitute only block-device validation.
-            source = (ROOT / "install/partition.sh").read_text().replace('[ -b "$disk" ]', '[ -f "$disk" ]')
+            source = (
+                (ROOT / "install/partition.sh")
+                .read_text()
+                .replace('[ -b "$disk" ]', '[ -f "$disk" ]')
+            )
             script = root / "partition.sh"
             script.write_text(source)
             args = ["bash", str(script), "re-1"] + (["--keep-data"] if keep else [])
-            args.extend(str(disk) for disk in (disks if not duplicate else [disks[0], disks[0], disks[2]]))
-            result = subprocess.run(args, input=answer, capture_output=True, text=True,
-                                    env=dict(os.environ, PATH=f"{binaries}:{os.environ['PATH']}",
-                                             CALLS=str(calls), FAST_LABEL=label, MOUNTED=mounted))
+            args.extend(
+                str(disk)
+                for disk in (disks if not duplicate else [disks[0], disks[0], disks[2]])
+            )
+            result = subprocess.run(
+                args,
+                input=answer,
+                capture_output=True,
+                text=True,
+                env=dict(
+                    os.environ,
+                    PATH=f"{binaries}:{os.environ['PATH']}",
+                    CALLS=str(calls),
+                    FAST_LABEL=label,
+                    MOUNTED=mounted,
+                ),
+            )
             mutations = calls.read_text() if calls.exists() else ""
             return result, mutations, disks
 

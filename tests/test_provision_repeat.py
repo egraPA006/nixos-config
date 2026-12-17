@@ -7,9 +7,11 @@ import unittest
 
 class RepeatProvisionTests(unittest.TestCase):
     def provision(self, target, active=True, restart_ok=True):
-        source = (Path(__file__).resolve().parents[1] / "modules/pino/provision/bitwarden.sh").read_text()
+        source = (
+            Path(__file__).resolve().parents[1] / "modules/pino/provision/bitwarden.sh"
+        ).read_text()
         functions = source.split('operation="${1:-}"', 1)[0].replace("@cmp@", "cmp")
-        mock = '''
+        mock = """
 stream_note() { printf '%s\\n' 'synthetic fixture'; }
 sudo() {
   case "$1" in
@@ -25,12 +27,18 @@ sudo() {
   esac
 }
 install_note fixture "$TARGET" fixture.service dependent.service
-'''
-        return subprocess.run(["bash", "-c", functions + mock],
-                              env=dict(os.environ, TARGET=str(target),
-                                       ACTIVE="yes" if active else "no",
-                                       RESTART_OK="yes" if restart_ok else "no"),
-                              capture_output=True, text=True)
+"""
+        return subprocess.run(
+            ["bash", "-c", functions + mock],
+            env=dict(
+                os.environ,
+                TARGET=str(target),
+                ACTIVE="yes" if active else "no",
+                RESTART_OK="yes" if restart_ok else "no",
+            ),
+            capture_output=True,
+            text=True,
+        )
 
     def test_failed_restart_is_retried_even_when_secret_already_matches(self):
         with tempfile.TemporaryDirectory() as temporary:

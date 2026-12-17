@@ -1,22 +1,43 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   supervisor = pkgs.writeShellApplication {
     name = "pino-tunnel";
-    runtimeInputs = with pkgs; [ python3 iproute2 systemd amneziawg-tools xray ];
+    runtimeInputs = with pkgs; [
+      python3
+      iproute2
+      systemd
+      amneziawg-tools
+      xray
+    ];
     text = ''exec python3 ${./scripts/tunnel.py} "$@"'';
   };
   tunnel = "${supervisor}/bin/pino-tunnel";
-in {
-  pino.provision.secrets = map (host: {
-    item = "pino-xray-client-${config.networking.hostName}-${host}";
-    target = "/etc/pino/xray-client/${host}.json";
-  }) [ "mosk" "halos" ];
+in
+{
+  pino.provision.secrets =
+    map
+      (host: {
+        item = "pino-xray-client-${config.networking.hostName}-${host}";
+        target = "/etc/pino/xray-client/${host}.json";
+      })
+      [
+        "mosk"
+        "halos"
+      ];
 
   systemd.tmpfiles.rules = [ "d /etc/pino/xray-client 0700 root root -" ];
   systemd.services.pino-tunnel = {
     description = "Pino Xray local SOCKS proxy";
     wants = [ "network-online.target" ];
-    after = [ "network-online.target" "amneziawg-autostart.service" ];
+    after = [
+      "network-online.target"
+      "amneziawg-autostart.service"
+    ];
     wantedBy = [ "multi-user.target" ];
     unitConfig.ConditionPathExists = "/var/lib/pino/tunnel/selected.json";
     path = with pkgs; [ iproute2 ];

@@ -2,7 +2,7 @@
 {
   options.pino.vpn.connections = lib.mkOption {
     type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9_-]{0,14}");
-    default = [];
+    default = [ ];
     description = "Named AmneziaWG client configurations provisioned on this desktop.";
   };
   options.pino.vpn.share = {

@@ -4,7 +4,10 @@ set -euo pipefail
 host="${1:-mosk}"
 disk="${2:-/dev/vda}"
 ssh_key_file="${3:-}"
-case "$host" in mosk|halos) ;; *) echo "Usage: sudo $0 <mosk|halos> [disk] [public-key-file]" >&2; exit 1 ;; esac
+case "$host" in mosk | halos) ;; *)
+  echo "Usage: sudo $0 <mosk|halos> [disk] [public-key-file]" >&2; exit 1
+  ;;
+esac
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 "$repo_dir/install/partition.sh" "$host" "$disk"
 swap_file=/mnt/.pino-install.swap
@@ -12,7 +15,7 @@ memory_kib="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 swap_kib="$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)"
 created_swap=false
 if [[ "$memory_kib" =~ ^[0-9]+$ && "$swap_kib" =~ ^[0-9]+$ ]] &&
-   [ "$memory_kib" -lt 3145728 ] && [ "$swap_kib" -eq 0 ]; then
+  [ "$memory_kib" -lt 3145728 ] && [ "$swap_kib" -eq 0 ]; then
   [ ! -e "$swap_file" ] && [ ! -L "$swap_file" ] || {
     echo "Temporary swap path already exists: $swap_file" >&2; exit 1
   }

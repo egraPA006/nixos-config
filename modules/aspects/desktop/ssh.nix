@@ -1,9 +1,18 @@
 { config, ... }:
 {
   pino.provision.sshKeys = [
-    { item = "pino-ssh-${config.networking.hostName}-github"; target = "${config.pino.user.home}/.ssh/github"; }
-    { item = "pino-ssh-server-mosk"; target = "${config.pino.user.home}/.ssh/mosk"; }
-    { item = "pino-ssh-server-halos"; target = "${config.pino.user.home}/.ssh/halos"; }
+    {
+      item = "pino-ssh-${config.networking.hostName}-github";
+      target = "${config.pino.user.home}/.ssh/github";
+    }
+    {
+      item = "pino-ssh-server-mosk";
+      target = "${config.pino.user.home}/.ssh/mosk";
+    }
+    {
+      item = "pino-ssh-server-halos";
+      target = "${config.pino.user.home}/.ssh/halos";
+    }
   ];
 
   programs.ssh.extraConfig = ''

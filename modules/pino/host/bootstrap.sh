@@ -6,32 +6,50 @@ host="${2:-}"
 initial_target="${3:-}"
 identity_file="${4:-}"
 disk=/dev/vda
-[ "$#" -eq 4 ] || { echo "Usage: pino host install|rescue <mosk|halos> <user@address> <public-key-file>" >&2; exit 1; }
+[ "$#" -eq 4 ] || {
+  echo "Usage: pino host install|rescue <mosk|halos> <user@address> <public-key-file>" >&2; exit 1
+}
 
-case "$operation" in install|rescue) ;; *) echo "Run 'pino host help' for usage." >&2; exit 1 ;; esac
-case "$host" in mosk|halos) ;; *) echo "Host must be mosk or halos." >&2; exit 1 ;; esac
+case "$operation" in install | rescue) ;; *)
+  echo "Run 'pino host help' for usage." >&2; exit 1
+  ;;
+esac
+case "$host" in mosk | halos) ;; *)
+  echo "Host must be mosk or halos." >&2; exit 1
+  ;;
+esac
 [[ "$initial_target" =~ ^[A-Za-z_][A-Za-z0-9_-]*@[A-Za-z0-9.-]+$ ]] || {
   echo "SSH target must be user@IPv4-or-hostname." >&2
   exit 1
 }
-[ -f "$identity_file" ] || { echo "Public key file not found: $identity_file" >&2; exit 1; }
-[[ "$identity_file" == *.pub ]] || { echo "Pass a .pub identity selector." >&2; exit 1; }
+[ -f "$identity_file" ] || {
+  echo "Public key file not found: $identity_file" >&2; exit 1
+}
+[[ "$identity_file" == *.pub ]] || {
+  echo "Pass a .pub identity selector." >&2; exit 1
+}
 private_key="${identity_file%.pub}"
-[ -f "$private_key" ] || { echo "Private key not found; run 'pino os provision' first." >&2; exit 1; }
+[ -f "$private_key" ] || {
+  echo "Private key not found; run 'pino os provision' first." >&2; exit 1
+}
 
-public_key="$(tr -d '\r' < "$identity_file")"
-[[ "$public_key" != *$'\n'* ]] || { echo "Public key file must contain exactly one key." >&2; exit 1; }
+public_key="$(tr -d '\r' <"$identity_file")"
+[[ "$public_key" != *$'\n'* ]] || {
+  echo "Public key file must contain exactly one key." >&2; exit 1
+}
 case "$public_key" in
-  ssh-ed25519\ *|ssh-rsa\ *|sk-ssh-ed25519@openssh.com\ *) ;;
-  *) echo "The identity selector must contain an SSH public key, never a private key." >&2; exit 1 ;;
+ssh-ed25519\ * | ssh-rsa\ * | sk-ssh-ed25519@openssh.com\ *) ;;
+*)
+  echo "The identity selector must contain an SSH public key, never a private key." >&2; exit 1
+  ;;
 esac
 ssh-keygen -lf "$identity_file" >/dev/null
 private_public="$(ssh-keygen -y -P '' -f "$private_key" 2>/dev/null)" || {
   echo "Private key is invalid or passphrase-protected: $private_key" >&2
   exit 1
 }
-read -r public_type public_data _ <<< "$public_key"
-read -r private_type private_data _ <<< "$private_public"
+read -r public_type public_data _ <<<"$public_key"
+read -r private_type private_data _ <<<"$private_public"
 [ "$public_type" = "$private_type" ] && [ "$public_data" = "$private_data" ] || {
   echo "Public and private identity files do not match." >&2
   exit 1
@@ -70,7 +88,6 @@ scp_options=(
 ssh_to() { ssh "${ssh_options[@]}" "$@"; }
 scp_to() { scp "${scp_options[@]}" "$@"; }
 
-
 echo "Checking GitHub state before touching $initial_target..."
 [ -z "$(git -C "$BOOTSTRAP_CONFIG_DIR" status --porcelain)" ] || {
   echo "Configuration checkout has uncommitted files; commit and push first." >&2
@@ -79,9 +96,9 @@ echo "Checking GitHub state before touching $initial_target..."
 git -C "$BOOTSTRAP_CONFIG_DIR" fetch origin main
 [ "$(git -C "$BOOTSTRAP_CONFIG_DIR" rev-parse HEAD)" = \
   "$(git -C "$BOOTSTRAP_CONFIG_DIR" rev-parse origin/main)" ] || {
-  echo "Local HEAD is not the pushed origin/main." >&2
-  exit 1
-}
+    echo "Local HEAD is not the pushed origin/main." >&2
+    exit 1
+  }
 
 echo "Connecting to $initial_target. Verify the new VPS host fingerprint when prompted."
 remote_uid="$(ssh_to "$initial_target" 'id -u')"
@@ -116,7 +133,9 @@ if [ "$operation" = install ]; then
   kexec_output="$(nix build --no-link --print-out-paths \
     "path:$BOOTSTRAP_CONFIG_DIR#$kexec_attribute")"
   kexec_image="$kexec_output/nixos-kexec-installer-noninteractive-x86_64-linux.tar.gz"
-  [ -f "$kexec_image" ] || { echo "The kexec installer archive is missing." >&2; exit 1; }
+  [ -f "$kexec_image" ] || {
+    echo "The kexec installer archive is missing." >&2; exit 1
+  }
   scp_to "$kexec_image" "$initial_target:/tmp/pino-kexec.tar.gz"
   remote_kexec_dir="$(ssh_to "$initial_target" "$elevate mktemp -d /root/pino-kexec.XXXXXX")"
   ssh_to "$initial_target" \
@@ -153,7 +172,10 @@ if [ "$operation" = install ]; then
   "
   kexec_status=$?
   set -e
-  case "$kexec_status" in 0|255) ;; *) echo "kexec failed with status $kexec_status." >&2; exit 1 ;; esac
+  case "$kexec_status" in 0 | 255) ;; *)
+    echo "kexec failed with status $kexec_status." >&2; exit 1
+    ;;
+  esac
 fi
 
 installer_target="root@$address"
@@ -173,7 +195,9 @@ done
 }
 
 available_kib="$(ssh_to "$installer_target" "awk '/^MemAvailable:/ {print \$2}' /proc/meminfo")"
-[[ "$available_kib" =~ ^[0-9]+$ ]] || { echo 'Cannot inspect installer memory.' >&2; exit 1; }
+[[ "$available_kib" =~ ^[0-9]+$ ]] || {
+  echo 'Cannot inspect installer memory.' >&2; exit 1
+}
 if [ "$available_kib" -lt 524288 ]; then
   echo "Installer has less than 512 MiB available; stopping before disk changes." >&2
   echo 'The temporary rescue Nix store may contain downloads from previous attempts.' >&2
@@ -184,7 +208,7 @@ fi
 echo "Refreshing the public hardware configuration before disk changes..."
 hardware_tmp="$(mktemp)"
 if ! ssh_to "$installer_target" \
-  'nixos-generate-config --show-hardware-config --no-filesystems' > "$hardware_tmp"; then
+  'nixos-generate-config --show-hardware-config --no-filesystems' >"$hardware_tmp"; then
   rm -f "$hardware_tmp"
   echo "Could not generate hardware.nix in the installer." >&2
   exit 1
@@ -201,7 +225,9 @@ fi
 
 echo "Transferring the pushed configuration to the installer..."
 install_revision="$(git -C "$BOOTSTRAP_CONFIG_DIR" rev-parse HEAD)"
-[[ "$install_revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid Git revision.' >&2; exit 1; }
+[[ "$install_revision" =~ ^[0-9a-f]{40}$ ]] || {
+  echo 'Invalid Git revision.' >&2; exit 1
+}
 archive_tmp="$(mktemp)"
 git -C "$BOOTSTRAP_CONFIG_DIR" archive --format=tar.gz --output="$archive_tmp" "$install_revision"
 ssh_to "$installer_target" 'test ! -e /root/nixos-config && mkdir -m 0700 /root/nixos-config'
@@ -217,12 +243,15 @@ ssh_to -tt "$installer_target" \
 
 final_host_key="$(ssh_to "$installer_target" \
   'cat /mnt/etc/ssh/ssh_host_ed25519_key.pub')"
-case "$final_host_key" in ssh-ed25519\ *) ;; *) echo "Installed SSH host key is missing." >&2; exit 1 ;; esac
+case "$final_host_key" in ssh-ed25519\ *) ;; *)
+  echo "Installed SSH host key is missing." >&2; exit 1
+  ;;
+esac
 
 echo "Rebooting into the installed system..."
 ssh_to "$installer_target" 'reboot' >/dev/null 2>&1 || true
 ssh-keygen -R "$address" -f "$known_hosts" >/dev/null 2>&1 || true
-printf '%s %s\n' "$address" "$final_host_key" >> "$known_hosts"
+printf '%s %s\n' "$address" "$final_host_key" >>"$known_hosts"
 server_ready=false
 for _ in $(seq 1 60); do
   if ssh_to -o BatchMode=yes "$final_target" true 2>/dev/null; then
@@ -235,7 +264,6 @@ done
   echo "Installed server did not become reachable as $final_target." >&2
   exit 1
 }
-
 
 echo "Restoring Git metadata on the installed server..."
 if ! ssh_to "$final_target" \

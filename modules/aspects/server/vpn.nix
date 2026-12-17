@@ -1,14 +1,29 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.pino.server.vpn;
   awg = "${pkgs.amneziawg-tools}/bin/awg";
   awgQuick = "${pkgs.amneziawg-tools}/bin/awg-quick";
   vpnMode = pkgs.writeShellScript "pino-vpn-mode" ''
-    PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.iproute2 pkgs.gawk pkgs.nftables pkgs.procps ]}
+    PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.iproute2
+        pkgs.gawk
+        pkgs.nftables
+        pkgs.procps
+      ]
+    }
     interface=${lib.escapeShellArg cfg.interface}
     subnet=${lib.escapeShellArg cfg.clientSubnet}
-    external_override=${lib.escapeShellArg (if cfg.externalInterface == null then "" else cfg.externalInterface)}
+    external_override=${
+      lib.escapeShellArg (if cfg.externalInterface == null then "" else cfg.externalInterface)
+    }
     telemt_port=${lib.optionalString (builtins.hasAttr "telemt" config.systemd.services) (toString config.pino.server.telemt.port)}
     ${builtins.readFile ./scripts/vpn-mode.sh}
   '';
@@ -16,11 +31,16 @@ in
 {
   imports = [ ./vpn-options.nix ];
 
-  pino.provision.secrets = [{
-    item = "pino-vpn-server-${config.networking.hostName}";
-    target = cfg.configFile;
-    units = [ "amneziawg-server.service" "pino-vpn-mode.service" ];
-  }];
+  pino.provision.secrets = [
+    {
+      item = "pino-vpn-server-${config.networking.hostName}";
+      target = cfg.configFile;
+      units = [
+        "amneziawg-server.service"
+        "pino-vpn-mode.service"
+      ];
+    }
+  ];
 
   boot.extraModulePackages = [ config.boot.kernelPackages.amneziawg ];
   boot.kernelModules = [ "amneziawg" ];
@@ -45,9 +65,15 @@ in
 
   systemd.services.pino-vpn-mode = {
     description = "Apply the persisted Pino VPN forwarding mode";
-    after = [ "amneziawg-server.service" "firewall.service" ];
+    after = [
+      "amneziawg-server.service"
+      "firewall.service"
+    ];
     requires = [ "amneziawg-server.service" ];
-    partOf = [ "amneziawg-server.service" "firewall.service" ];
+    partOf = [
+      "amneziawg-server.service"
+      "firewall.service"
+    ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
@@ -70,7 +96,10 @@ in
         description = "Control client Internet forwarding";
         commands = {
           status.description = "Show forwarding and NAT state";
-          set = { description = "Select the persistent forwarding mode"; usage = "<private|egress|full>"; };
+          set = {
+            description = "Select the persistent forwarding mode";
+            usage = "<private|egress|full>";
+          };
         };
       };
     };

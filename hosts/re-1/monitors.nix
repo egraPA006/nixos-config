@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   # Both screens stay plugged in. Omitting HDMI from the layout disables the TV.
   hp = "--logical-monitor --primary --scale 1 --monitor DP-3 --mode 2560x1440@59.951";
@@ -11,11 +16,11 @@ lib.mkIf config.services.desktopManager.gnome.enable {
     description = "Switch the HP monitor and Samsung TV";
     commands.single = {
       description = "Use only the HP monitor";
-      script = ''exec ${display} ${hp}'';
+      script = "exec ${display} ${hp}";
     };
     commands.dual = {
       description = "Enable the Samsung TV to the right";
-      script = ''exec ${display} ${hp} ${tv}'';
+      script = "exec ${display} ${hp} ${tv}";
     };
   };
 

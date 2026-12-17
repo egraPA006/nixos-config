@@ -2,7 +2,9 @@
 set -euo pipefail
 
 device="${1:-}"
-[ "$(id -u)" -eq 0 ] || { echo "Run this script as root." >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || {
+  echo "Run this script as root." >&2; exit 1
+}
 [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] || {
   echo "Run this script with sudo from the desktop user that will own the disk." >&2
   exit 1
@@ -12,7 +14,9 @@ device="${1:-}"
   exit 1
 }
 for command in sgdisk wipefs partprobe udevadm cryptsetup mkfs.ext4 lsblk findmnt mount umount; do
-  command -v "$command" >/dev/null || { echo "Missing command: $command" >&2; exit 1; }
+  command -v "$command" >/dev/null || {
+    echo "Missing command: $command" >&2; exit 1
+  }
 done
 
 device="$(readlink -f "$device")"
@@ -30,7 +34,9 @@ fi
 echo "This permanently erases $device and creates one LUKS2-encrypted ext4 filesystem."
 lsblk -d -o NAME,PATH,SIZE,MODEL,SERIAL "$device"
 read -r -p "Type the full device path '$device' to continue: " answer
-[ "$answer" = "$device" ] || { echo "Cancelled."; exit 0; }
+[ "$answer" = "$device" ] || {
+  echo "Cancelled."; exit 0
+}
 
 wipefs --all --force "$device"
 sgdisk --zap-all "$device"
@@ -38,7 +44,9 @@ sgdisk -n 1:1MiB:0 -t 1:8309 -c 1:pino-encrypted "$device"
 partprobe "$device"
 udevadm settle
 partition="$(lsblk -nrpo NAME,PARTLABEL "$device" | awk '$2 == "pino-encrypted" { print $1; exit }')"
-[ -n "$partition" ] || { echo "Unable to find the new encrypted partition." >&2; exit 1; }
+[ -n "$partition" ] || {
+  echo "Unable to find the new encrypted partition." >&2; exit 1
+}
 
 cryptsetup luksFormat --type luks2 --verify-passphrase "$partition"
 mapping="pino-external-init-$$"

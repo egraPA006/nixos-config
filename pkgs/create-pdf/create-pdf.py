@@ -55,7 +55,9 @@ def save_pdf(pages, destination, a4):
                                 version = max(version, image_pdf.pdf_version)
                         else:
                             if path not in documents:
-                                documents[path] = sources.enter_context(pikepdf.Pdf.open(path))
+                                documents[path] = sources.enter_context(
+                                    pikepdf.Pdf.open(path)
+                                )
                             merged.pages.append(documents[path].pages[index])
                             version = max(version, documents[path].pdf_version)
                     except Exception as exc:
@@ -73,8 +75,9 @@ def page_label(path, index):
 def pdf_thumbnail(page):
     width, height = page.get_size()
     scale = min(72 / width, 56 / height)
-    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(1, round(width * scale)),
-                                 max(1, round(height * scale)))
+    surface = cairo.ImageSurface(
+        cairo.FORMAT_ARGB32, max(1, round(width * scale)), max(1, round(height * scale))
+    )
     context = cairo.Context(surface)
     context.set_source_rgb(1, 1, 1)
     context.paint()
@@ -87,8 +90,9 @@ def pdf_thumbnail(page):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, paths):
-        super().__init__(application=app, title="Create PDF", default_width=480,
-                         default_height=520)
+        super().__init__(
+            application=app, title="Create PDF", default_width=480, default_height=520
+        )
         self.folder = paths[0].parent if paths else None
         self.dragged = None
         self.busy = False
@@ -97,16 +101,24 @@ class Window(Adw.ApplicationWindow):
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
         self.set_content(view)
-        self.controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                                margin_top=12, margin_bottom=12,
-                                margin_start=12, margin_end=12)
+        self.controls = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_top=12,
+            margin_bottom=12,
+            margin_start=12,
+            margin_end=12,
+        )
         view.set_content(self.controls)
 
         self.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.rows.add_css_class("boxed-list")
-        self.rows.set_placeholder(Gtk.Label(label="Add PDFs or JPEG, PNG and WebP images"))
-        scroll = Gtk.ScrolledWindow(vexpand=True, child=self.rows,
-                                    hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.rows.set_placeholder(
+            Gtk.Label(label="Add PDFs or JPEG, PNG and WebP images")
+        )
+        scroll = Gtk.ScrolledWindow(
+            vexpand=True, child=self.rows, hscrollbar_policy=Gtk.PolicyType.NEVER
+        )
         self.controls.append(scroll)
 
         actions = Gtk.Box(spacing=8)
@@ -115,7 +127,9 @@ class Window(Adw.ApplicationWindow):
         add.connect("clicked", self.choose_files)
         actions.append(add)
         self.size = Gtk.DropDown.new_from_strings(["Original size", "A4"])
-        self.size.set_tooltip_text("Image page size. Imported PDF pages keep their size.")
+        self.size.set_tooltip_text(
+            "Image page size. Imported PDF pages keep their size."
+        )
         self.size.set_hexpand(True)
         actions.append(self.size)
         self.create = Gtk.Button(label="Create PDF…", sensitive=False)
@@ -136,7 +150,9 @@ class Window(Adw.ApplicationWindow):
                 if path.suffix.lower() == ".pdf":
                     document = Poppler.Document.new_from_file(path.as_uri(), None)
                     for index in range(document.get_n_pages()):
-                        self.add_row(path, index, pdf_thumbnail(document.get_page(index)))
+                        self.add_row(
+                            path, index, pdf_thumbnail(document.get_page(index))
+                        )
                 else:
                     if path.suffix.lower() not in EXTENSIONS:
                         raise ValueError("Choose a PDF, JPEG, PNG or WebP file")
@@ -146,24 +162,36 @@ class Window(Adw.ApplicationWindow):
                         image.thumbnail((72, 56))
                         thumb = ImageOps.exif_transpose(image).convert("RGBA")
                     texture = Gdk.MemoryTexture.new(
-                        thumb.width, thumb.height, Gdk.MemoryFormat.R8G8B8A8,
-                        GLib.Bytes.new(thumb.tobytes()), thumb.width * 4,
+                        thumb.width,
+                        thumb.height,
+                        Gdk.MemoryFormat.R8G8B8A8,
+                        GLib.Bytes.new(thumb.tobytes()),
+                        thumb.width * 4,
                     )
                     self.add_row(path, None, texture)
                 if self.folder is None:
                     self.folder = path.parent
-            except (OSError, ValueError, ZeroDivisionError, GLib.Error,
-                    cairo.Error, Image.DecompressionBombError) as exc:
+            except (
+                OSError,
+                ValueError,
+                ZeroDivisionError,
+                GLib.Error,
+                cairo.Error,
+                Image.DecompressionBombError,
+            ) as exc:
                 errors.append(f"{path.name}: {exc}")
         self.update_create()
         if errors:
-            GLib.idle_add(self.error, "Some files could not be fully added", "\n".join(errors))
+            GLib.idle_add(
+                self.error, "Some files could not be fully added", "\n".join(errors)
+            )
 
     def add_row(self, path, index, texture):
         row = Gtk.ListBoxRow(activatable=False)
         row.page = path, index
-        box = Gtk.Box(spacing=8, margin_top=6, margin_bottom=6,
-                      margin_start=8, margin_end=8)
+        box = Gtk.Box(
+            spacing=8, margin_top=6, margin_bottom=6, margin_start=8, margin_end=8
+        )
         row.set_child(box)
         handle = Gtk.Image.new_from_icon_name("list-drag-handle-symbolic")
         handle.set_tooltip_text("Drag to reorder")
@@ -171,11 +199,20 @@ class Window(Adw.ApplicationWindow):
         picture = Gtk.Picture.new_for_paintable(texture)
         picture.set_size_request(72, 56)
         box.append(picture)
-        label = Gtk.Label(label=page_label(path, index), hexpand=True, xalign=0, max_width_chars=34,
-                          ellipsize=Pango.EllipsizeMode.END, tooltip_text=str(path))
+        label = Gtk.Label(
+            label=page_label(path, index),
+            hexpand=True,
+            xalign=0,
+            max_width_chars=34,
+            ellipsize=Pango.EllipsizeMode.END,
+            tooltip_text=str(path),
+        )
         box.append(label)
-        remove = Gtk.Button(icon_name="list-remove-symbolic", valign=Gtk.Align.CENTER,
-                            tooltip_text="Remove page")
+        remove = Gtk.Button(
+            icon_name="list-remove-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Remove page",
+        )
         remove.connect("clicked", self.remove_row, row)
         box.append(remove)
 
@@ -269,8 +306,11 @@ class Window(Adw.ApplicationWindow):
         self.busy = True
         self.controls.set_sensitive(False)
         self.create.set_label("Creating PDF…")
-        Thread(target=self.generate, args=(pages, destination, self.size.get_selected() == 1),
-               daemon=True).start()
+        Thread(
+            target=self.generate,
+            args=(pages, destination, self.size.get_selected() == 1),
+            daemon=True,
+        ).start()
 
     def generate(self, pages, destination, a4):
         try:
@@ -290,8 +330,9 @@ class Window(Adw.ApplicationWindow):
             try:
                 Gio.AppInfo.launch_default_for_uri(destination.as_uri(), None)
             except GLib.Error as exc:
-                self.error("PDF saved but could not be opened",
-                           f"{destination}\n{exc.message}")
+                self.error(
+                    "PDF saved but could not be opened", f"{destination}\n{exc.message}"
+                )
 
 
 def natural_key(path):

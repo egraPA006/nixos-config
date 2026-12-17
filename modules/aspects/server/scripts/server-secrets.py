@@ -24,7 +24,10 @@ import bcrypt
 def proxy_settings(host):
     variable = "PINO_PROXY_SETTINGS" if host == "mosk" else "PINO_HALOS_PROXY_SETTINGS"
     # Nix supplies store paths. A direct checkout invocation uses the host files.
-    path = os.environ.get(variable) or Path(__file__).resolve().parents[4] / "hosts" / host / "proxies.json"
+    path = (
+        os.environ.get(variable)
+        or Path(__file__).resolve().parents[4] / "hosts" / host / "proxies.json"
+    )
     return json.loads(Path(path).read_text())
 
 
@@ -37,9 +40,13 @@ class Bitwarden:
         if status != "unlocked":
             if not sys.stdin.isatty():
                 raise ValueError("Unlock Bitwarden in a terminal first")
-            self.env["PINO_BW_PASSWORD"] = getpass.getpass("Bitwarden master password: ")
+            self.env["PINO_BW_PASSWORD"] = getpass.getpass(
+                "Bitwarden master password: "
+            )
             try:
-                session = self.call("unlock", "--passwordenv", "PINO_BW_PASSWORD", "--raw").strip()
+                session = self.call(
+                    "unlock", "--passwordenv", "PINO_BW_PASSWORD", "--raw"
+                ).strip()
             finally:
                 self.env.pop("PINO_BW_PASSWORD", None)
             if not session:
@@ -49,11 +56,17 @@ class Bitwarden:
 
     def call(self, *args, payload=None):
         result = subprocess.run(
-            ["bw", *args], input=payload, capture_output=True, text=True, env=self.env,
+            ["bw", *args],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=self.env,
         )
         if result.returncode:
             # CLI output can contain decrypted vault data, so do not relay it.
-            raise ValueError(f"Bitwarden {args[0]} failed; check login/network and retry")
+            raise ValueError(
+                f"Bitwarden {args[0]} failed; check login/network and retry"
+            )
         return result.stdout
 
     def json_call(self, *args):
@@ -63,10 +76,15 @@ class Bitwarden:
             raise ValueError("Bitwarden returned invalid JSON") from None
 
     def find(self, name, item_type):
-        items = [item for item in self.json_call("list", "items", "--search", name)
-                 if item.get("name") == name and not item.get("deletedDate")]
+        items = [
+            item
+            for item in self.json_call("list", "items", "--search", name)
+            if item.get("name") == name and not item.get("deletedDate")
+        ]
         if len(items) > 1:
-            raise ValueError(f"Multiple Bitwarden items named {name}; resolve duplicates first")
+            raise ValueError(
+                f"Multiple Bitwarden items named {name}; resolve duplicates first"
+            )
         if items and items[0].get("type") != item_type:
             raise ValueError(f"Wrong Bitwarden item type for {name}")
         return items[0] if items else None
@@ -74,7 +92,9 @@ class Bitwarden:
     def create(self, name, item_type, **fields):
         # Recheck before writing, including after a partially successful run.
         if self.find(name, item_type):
-            raise ValueError(f"Bitwarden item {name} appeared during preparation; retry")
+            raise ValueError(
+                f"Bitwarden item {name} appeared during preparation; retry"
+            )
         item = self.json_call("get", "template", "item")
         item.update(name=name, type=item_type, **fields)
         if item_type == 2:
@@ -84,13 +104,23 @@ class Bitwarden:
         print(f"Created Bitwarden item: {name}")
 
     def password(self):
-        return self.call("generate", "--length", "32", "--uppercase", "--lowercase", "--number", "--special").strip()
+        return self.call(
+            "generate",
+            "--length",
+            "32",
+            "--uppercase",
+            "--lowercase",
+            "--number",
+            "--special",
+        ).strip()
 
     def edit(self, original, updated):
         current = self.json_call("get", "item", original["id"])
         for field in ("revisionDate", "name", "type", "notes", "login", "fields"):
             if current.get(field) != original.get(field):
-                raise ValueError("Bitwarden item changed during rotation; retry after reviewing it")
+                raise ValueError(
+                    "Bitwarden item changed during rotation; retry after reviewing it"
+                )
         encoded = base64.b64encode(json.dumps(updated).encode()).decode()
         self.call("edit", "item", original["id"], payload=encoded)
 
@@ -98,7 +128,9 @@ class Bitwarden:
         current = self.json_call("get", "item", original["id"])
         for field in ("revisionDate", "name", "type", "notes", "login", "fields"):
             if current.get(field) != original.get(field):
-                raise ValueError("Bitwarden item changed before deletion; retry after reviewing it")
+                raise ValueError(
+                    "Bitwarden item changed before deletion; retry after reviewing it"
+                )
         self.call("delete", "item", original["id"])
 
 
@@ -120,7 +152,12 @@ def replace_vpn_key(config, private):
 
 def rotate_bitwarden(host, scope, vault, repair=False):
     if scope == "vpn":
-        source = Path(os.environ.get("PINO_VPN_CLIENT", Path(__file__).resolve().parents[2] / "vpn/scripts/vpn-client.py"))
+        source = Path(
+            os.environ.get(
+                "PINO_VPN_CLIENT",
+                Path(__file__).resolve().parents[2] / "vpn/scripts/vpn-client.py",
+            )
+        )
         spec = importlib.util.spec_from_file_location("pino_vpn_client", source)
         vpn_client = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(vpn_client)
@@ -140,11 +177,15 @@ def rotate_bitwarden(host, scope, vault, repair=False):
             if not isinstance(room["users"]["admin"], dict):
                 raise ValueError()
         except (ValueError, KeyError, TypeError):
-            raise ValueError("Galene note must contain a valid users.admin object") from None
+            raise ValueError(
+                "Galene note must contain a valid users.admin object"
+            ) from None
         password = login["login"].get("password") if repair else vault.password()
         if not isinstance(password, str):
             raise ValueError("Galene Login has no password")
-        room["users"]["admin"]["password"] = room_config(password)["users"]["admin"]["password"]
+        room["users"]["admin"]["password"] = room_config(password)["users"]["admin"][
+            "password"
+        ]
         updated = copy.deepcopy(note)
         updated["notes"] = json.dumps(room, indent=2)
     elif scope == "xray":
@@ -161,11 +202,26 @@ def rotate_bitwarden(host, scope, vault, repair=False):
         for user, old_key in config["users"].items():
             key = str(uuid.uuid4())
             config["users"][user] = key
-            uri = f"vless://{key}@{settings['domain']}:443?" + urlencode({
-                "encryption": "none", "security": "tls", "sni": settings["domain"],
-                "type": "xhttp", "path": settings["path"], "mode": "auto", "alpn": "h2",
-            }) + f"#{host}-{user}"
-            fields = [field for field in fields if field.get("name") != f"{user} connection URI"]
+            uri = (
+                f"vless://{key}@{settings['domain']}:443?"
+                + urlencode(
+                    {
+                        "encryption": "none",
+                        "security": "tls",
+                        "sni": settings["domain"],
+                        "type": "xhttp",
+                        "path": settings["path"],
+                        "mode": "auto",
+                        "alpn": "h2",
+                    }
+                )
+                + f"#{host}-{user}"
+            )
+            fields = [
+                field
+                for field in fields
+                if field.get("name") != f"{user} connection URI"
+            ]
             fields.append({"name": f"{user} connection URI", "value": uri, "type": 1})
             client_name = f"pino-xray-client-{user}-{host}"
             client = vault.find(client_name, 2)
@@ -173,12 +229,16 @@ def rotate_bitwarden(host, scope, vault, repair=False):
             if client:
                 try:
                     client_config = json.loads(client["notes"])
-                    entry = client_config["outbounds"][0]["settings"]["vnext"][0]["users"][0]
+                    entry = client_config["outbounds"][0]["settings"]["vnext"][0][
+                        "users"
+                    ][0]
                     if entry["id"] != old_key:
                         raise ValueError()
                     entry["id"] = key
                 except (ValueError, KeyError, TypeError, IndexError):
-                    raise ValueError(f"Xray client {user} does not match the server; records preserved") from None
+                    raise ValueError(
+                        f"Xray client {user} does not match the server; records preserved"
+                    ) from None
                 changed = copy.deepcopy(client)
                 changed["notes"] = json.dumps(client_config, indent=2) + "\n"
                 client_updates.append((client, changed))
@@ -205,11 +265,18 @@ def rotate_bitwarden(host, scope, vault, repair=False):
                 key = secrets.token_hex(16)
             used.add(key)
             config["users"][user] = key
-            link = "tg://proxy?" + urlencode({
-                "server": settings["publicHost"], "port": settings["port"],
-                "secret": "ee" + key + settings["tlsDomain"].encode().hex(),
-            })
-            fields = [field for field in fields if field.get("name") != f"{user} connection URI"]
+            link = "tg://proxy?" + urlencode(
+                {
+                    "server": settings["publicHost"],
+                    "port": settings["port"],
+                    "secret": "ee" + key + settings["tlsDomain"].encode().hex(),
+                }
+            )
+            fields = [
+                field
+                for field in fields
+                if field.get("name") != f"{user} connection URI"
+            ]
             fields.append({"name": f"{user} connection URI", "value": link, "type": 1})
         updated["notes"] = json.dumps(config, indent=2)
         updated["fields"] = fields
@@ -228,12 +295,18 @@ def rotate_bitwarden(host, scope, vault, repair=False):
         vault.edit(note, updated)
     except (ValueError, OSError, subprocess.CalledProcessError):
         if scope == "galene":
-            print("Rotation incomplete. Rerun with --bitwarden --repair-galene to match the note to the saved Login.", file=sys.stderr)
+            print(
+                "Rotation incomplete. Rerun with --bitwarden --repair-galene to match the note to the saved Login.",
+                file=sys.stderr,
+            )
         if scope == "xray":
             for original, changed in reversed(completed):
                 try:
                     current = vault.json_call("get", "item", original["id"])
-                    if any(current.get(field) != changed.get(field) for field in ("name", "type", "notes", "fields", "login")):
+                    if any(
+                        current.get(field) != changed.get(field)
+                        for field in ("name", "type", "notes", "fields", "login")
+                    ):
                         raise ValueError("Item changed after rotation")
                     restored = copy.deepcopy(current)
                     for field in ("notes", "fields", "login"):
@@ -243,16 +316,26 @@ def rotate_bitwarden(host, scope, vault, repair=False):
                             restored.pop(field, None)
                     vault.edit(current, restored)
                 except (KeyError, ValueError, OSError, subprocess.CalledProcessError):
-                    print("Could not restore an Xray client record; inspect Bitwarden before retrying.", file=sys.stderr)
-            print("Xray rotation incomplete. Check server and client records before retrying; a timed-out write may have succeeded.", file=sys.stderr)
+                    print(
+                        "Could not restore an Xray client record; inspect Bitwarden before retrying.",
+                        file=sys.stderr,
+                    )
+            print(
+                "Xray rotation incomplete. Check server and client records before retrying; a timed-out write may have succeeded.",
+                file=sys.stderr,
+            )
         raise
     print(f"Updated {scope} in Bitwarden only; the running server has NOT changed.")
     if scope == "vpn":
-        print("Peers and network settings were preserved. Update the server public key on every client when deploying.")
+        print(
+            "Peers and network settings were preserved. Update the server public key on every client when deploying."
+        )
     if scope == "telemt":
         print("All Telegram users need their new connection URI after deployment.")
     if scope == "xray":
-        print("All Xray users need their updated client configuration after deployment.")
+        print(
+            "All Xray users need their updated client configuration after deployment."
+        )
     print("Run pino os provision on the server to apply its secrets.")
 
 
@@ -262,7 +345,9 @@ def deploy_rotation(host, vault):
         raise ValueError("Server provisioner is unavailable")
     result = subprocess.run([sender, "host", host], env=vault.env)
     if result.returncode:
-        raise ValueError(f"Server provisioning failed; Bitwarden was already updated. Retry with pino host {host} os provision, not rotation")
+        raise ValueError(
+            f"Server provisioning failed; Bitwarden was already updated. Retry with pino host {host} os provision, not rotation"
+        )
 
 
 def prepare_bitwarden(host, vault):
@@ -282,8 +367,12 @@ def prepare_bitwarden(host, vault):
         login = vault.find(login_name, 1)
         room = vault.find(room_name, 2)
         if room and not login:
-            raise ValueError(f"{room_name} already exists; save its existing admin password in {login_name} first")
-        password = (login.get("login") or {}).get("password") if login else vault.password()
+            raise ValueError(
+                f"{room_name} already exists; save its existing admin password in {login_name} first"
+            )
+        password = (
+            (login.get("login") or {}).get("password") if login else vault.password()
+        )
         if not isinstance(password, str) or not password or len(password.encode()) > 72:
             raise ValueError("Galene admin password must contain 1–72 UTF-8 bytes")
         if login and login.get("login", {}).get("username") != "admin":
@@ -292,29 +381,46 @@ def prepare_bitwarden(host, vault):
             try:
                 admin = json.loads(room["notes"])["users"]["admin"]
                 credential = admin["password"]
-                matches = credential["type"] == "bcrypt" and bcrypt.checkpw(password.encode(), credential["key"].encode())
+                matches = credential["type"] == "bcrypt" and bcrypt.checkpw(
+                    password.encode(), credential["key"].encode()
+                )
                 matches = matches and admin["permissions"] == "op"
             except (ValueError, KeyError, TypeError, AttributeError):
                 matches = False
             if not matches:
-                raise ValueError("Existing Galene note and admin Login do not match; no items were changed")
+                raise ValueError(
+                    "Existing Galene note and admin Login do not match; no items were changed"
+                )
         if not login:
-            vault.create(login_name, 1, login={
-                "username": "admin", "password": password,
-                "uris": [{"uri": "https://meet.egrapa.com/group/main/", "match": None}],
-                "totp": None,
-            })
+            vault.create(
+                login_name,
+                1,
+                login={
+                    "username": "admin",
+                    "password": password,
+                    "uris": [
+                        {"uri": "https://meet.egrapa.com/group/main/", "match": None}
+                    ],
+                    "totp": None,
+                },
+            )
         if not room:
-            vault.create(room_name, 2, notes=json.dumps(room_config(password), indent=2))
+            vault.create(
+                room_name, 2, notes=json.dumps(room_config(password), indent=2)
+            )
     if not vpn:
-        private = subprocess.run(["awg", "genkey"], capture_output=True, text=True, check=True).stdout.strip()
+        private = subprocess.run(
+            ["awg", "genkey"], capture_output=True, text=True, check=True
+        ).stdout.strip()
         if not private:
             raise ValueError("awg did not generate a private key")
         vault.create(vpn_name, 2, notes=vpn_config(private))
     for name, record in proxies.items():
         if not existing_proxies[name]:
             vault.create(name, 2, **record)
-    print("Bitwarden records ready. Existing records were preserved; no plaintext export files were created.")
+    print(
+        "Bitwarden records ready. Existing records were preserved; no plaintext export files were created."
+    )
     print("New VPN configs have no peers. Existing SSH keys are unchanged.")
 
 
@@ -325,7 +431,9 @@ def validate_proxy_note(name, notes):
             raise ValueError()
         seen = set()
         for user, key in entries.items():
-            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", user) or not isinstance(key, str):
+            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", user) or not isinstance(
+                key, str
+            ):
                 raise ValueError()
             if name.startswith("pino-xray-"):
                 if str(uuid.UUID(key)) != key or uuid.UUID(key).int == 0:
@@ -336,7 +444,9 @@ def validate_proxy_note(name, notes):
                 raise ValueError()
             seen.add(key)
     except (ValueError, KeyError, TypeError, AttributeError):
-        raise ValueError(f"Invalid users object in {name}; existing record was preserved") from None
+        raise ValueError(
+            f"Invalid users object in {name}; existing record was preserved"
+        ) from None
 
 
 def proxy_records(settings=None, host="mosk"):
@@ -348,14 +458,28 @@ def proxy_records(settings=None, host="mosk"):
     telemt = settings["telemt"]
     identifier = str(uuid.uuid4())
     secret = secrets.token_hex(16)
-    xray_link = f"vless://{identifier}@{xray['domain']}:443?" + urlencode({
-        "encryption": "none", "security": "tls", "sni": xray["domain"],
-        "type": "xhttp", "path": xray["path"], "mode": "auto", "alpn": "h2",
-    }) + f"#{host}-owner"
-    telegram_link = "tg://proxy?" + urlencode({
-        "server": telemt["publicHost"], "port": telemt["port"],
-        "secret": "ee" + secret + telemt["tlsDomain"].encode().hex(),
-    })
+    xray_link = (
+        f"vless://{identifier}@{xray['domain']}:443?"
+        + urlencode(
+            {
+                "encryption": "none",
+                "security": "tls",
+                "sni": xray["domain"],
+                "type": "xhttp",
+                "path": xray["path"],
+                "mode": "auto",
+                "alpn": "h2",
+            }
+        )
+        + f"#{host}-owner"
+    )
+    telegram_link = "tg://proxy?" + urlencode(
+        {
+            "server": telemt["publicHost"],
+            "port": telemt["port"],
+            "secret": "ee" + secret + telemt["tlsDomain"].encode().hex(),
+        }
+    )
     return {
         f"pino-xray-{host}": {
             "notes": json.dumps({"users": {"owner": identifier}}, indent=2),
@@ -363,7 +487,9 @@ def proxy_records(settings=None, host="mosk"):
         },
         f"pino-telemt-{host}": {
             "notes": json.dumps({"users": {"owner": secret}}, indent=2),
-            "fields": [{"name": "owner connection URI", "value": telegram_link, "type": 1}],
+            "fields": [
+                {"name": "owner connection URI", "value": telegram_link, "type": 1}
+            ],
         },
     }
 
@@ -394,10 +520,14 @@ def room_config(password):
     if not encoded or len(encoded) > 72:
         raise ValueError("Galene password must contain 1–72 UTF-8 bytes")
     hashed = bcrypt.hashpw(encoded, bcrypt.gensalt(rounds=12)).decode("ascii")
-    return {"users": {"admin": {
-        "password": {"type": "bcrypt", "key": hashed},
-        "permissions": "op",
-    }}}
+    return {
+        "users": {
+            "admin": {
+                "password": {"type": "bcrypt", "key": hashed},
+                "permissions": "op",
+            }
+        }
+    }
 
 
 def write_private(path, contents):
@@ -415,16 +545,24 @@ def prepare(host, output, password=None):
         ancestor = ancestor.parent
     git = subprocess.run(
         ["git", "-C", str(ancestor), "rev-parse", "--is-inside-work-tree"],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if git.returncode == 0 and git.stdout.strip() == "true":
         raise ValueError("Choose an output directory outside any Git checkout")
 
     # Compute everything before creating the output directory. Never echo tool
     # stderr or exception command arguments, which might contain key material.
-    private = subprocess.run(["awg", "genkey"], capture_output=True, text=True, check=True).stdout.strip()
+    private = subprocess.run(
+        ["awg", "genkey"], capture_output=True, text=True, check=True
+    ).stdout.strip()
     public = subprocess.run(
-        ["awg", "pubkey"], input=private + "\n", capture_output=True, text=True, check=True,
+        ["awg", "pubkey"],
+        input=private + "\n",
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     if not private or not public:
         raise ValueError("awg did not generate a key pair")
@@ -435,10 +573,14 @@ def prepare(host, output, password=None):
         write_private(output / f"pino-vpn-server-{host}.conf", vpn_config(private))
         write_private(output / "server.pub", public + "\n")
         if room is not None:
-            write_private(output / "pino-galene-mosk-main.json", json.dumps(room, indent=2) + "\n")
+            write_private(
+                output / "pino-galene-mosk-main.json", json.dumps(room, indent=2) + "\n"
+            )
         for name, record in proxies.items():
             write_private(output / f"{name}.json", record["notes"] + "\n")
-            write_private(output / f"{name}-client.txt", record["fields"][0]["value"] + "\n")
+            write_private(
+                output / f"{name}-client.txt", record["fields"][0]["value"] + "\n"
+            )
     except BaseException:
         shutil.rmtree(output)
         raise
@@ -449,19 +591,48 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", choices=["mosk", "halos"])
     parser.add_argument("output", nargs="?", type=Path)
-    parser.add_argument("--bitwarden", action="store_true", help="Create missing Bitwarden records directly, without local exports")
-    parser.add_argument("--deploy", action="store_true", help="Apply rotated secrets to the server after updating Bitwarden")
-    parser.add_argument("--reconcile", metavar="CLIENTS", help="Restore these comma-separated VPN clients before rotation")
+    parser.add_argument(
+        "--bitwarden",
+        action="store_true",
+        help="Create missing Bitwarden records directly, without local exports",
+    )
+    parser.add_argument(
+        "--deploy",
+        action="store_true",
+        help="Apply rotated secrets to the server after updating Bitwarden",
+    )
+    parser.add_argument(
+        "--reconcile",
+        metavar="CLIENTS",
+        help="Restore these comma-separated VPN clients before rotation",
+    )
     operations = parser.add_mutually_exclusive_group()
-    operations.add_argument("--rotate", choices=["galene", "vpn", "telemt", "xray", "all"], help="Rotate selected existing Bitwarden secrets")
-    operations.add_argument("--repair-galene", action="store_true", help="Repair the Galene note using the current Login password after an interrupted rotation")
+    operations.add_argument(
+        "--rotate",
+        choices=["galene", "vpn", "telemt", "xray", "all"],
+        help="Rotate selected existing Bitwarden secrets",
+    )
+    operations.add_argument(
+        "--repair-galene",
+        action="store_true",
+        help="Repair the Galene note using the current Login password after an interrupted rotation",
+    )
     args = parser.parse_args()
-    output = args.output or Path(tempfile.gettempdir()) / f"pino-{args.host}-{secrets.token_hex(8)}"
+    output = (
+        args.output
+        or Path(tempfile.gettempdir()) / f"pino-{args.host}-{secrets.token_hex(8)}"
+    )
     os.umask(0o077)
     password = None
     try:
-        if args.deploy and (not args.bitwarden or not args.rotate or not os.environ.get("PINO_PROVISION_SEND")):
-            raise ValueError("Deployment requires rotation and a configured server provisioner")
+        if args.deploy and (
+            not args.bitwarden
+            or not args.rotate
+            or not os.environ.get("PINO_PROVISION_SEND")
+        ):
+            raise ValueError(
+                "Deployment requires rotation and a configured server provisioner"
+            )
         if args.reconcile and (not args.bitwarden or args.rotate not in ("all", "vpn")):
             raise ValueError("VPN client reconciliation requires VPN or all rotation")
         if (args.rotate or args.repair_galene) and not args.bitwarden:
@@ -474,29 +645,52 @@ def main():
                 if not sys.stdin.isatty():
                     raise ValueError("Run rotation in a terminal to confirm the change")
                 confirmation = f"{args.host} {scope}"
-                print("This changes Bitwarden records and " + ("applies them to the server." if args.deploy else "does not apply them to the server."))
+                print(
+                    "This changes Bitwarden records and "
+                    + (
+                        "applies them to the server."
+                        if args.deploy
+                        else "does not apply them to the server."
+                    )
+                )
                 print("Rotated credentials require updating clients after deployment.")
                 if input(f"Type '{confirmation}' to continue: ") != confirmation:
                     raise ValueError("Cancelled; no secrets changed")
                 vault = Bitwarden()
                 if args.reconcile:
                     names = args.reconcile.split(",")
-                    source = Path(os.environ.get("PINO_VPN_CLIENT", Path(__file__).resolve().parents[2] / "vpn/scripts/vpn-client.py"))
-                    spec = importlib.util.spec_from_file_location("pino_vpn_client", source)
+                    source = Path(
+                        os.environ.get(
+                            "PINO_VPN_CLIENT",
+                            Path(__file__).resolve().parents[2]
+                            / "vpn/scripts/vpn-client.py",
+                        )
+                    )
+                    spec = importlib.util.spec_from_file_location(
+                        "pino_vpn_client", source
+                    )
                     vpn_client = importlib.util.module_from_spec(spec)
                     spec.loader.exec_module(vpn_client)
                     vpn_client.reconcile_clients(vault, args.host, names)
                 if scope == "all":
-                    scopes = ["vpn", "xray", "telemt"] + (["galene"] if args.host == "mosk" else [])
+                    scopes = ["vpn", "xray", "telemt"] + (
+                        ["galene"] if args.host == "mosk" else []
+                    )
                     completed_scopes = []
                     for current in scopes:
                         try:
                             rotate_bitwarden(args.host, current, vault)
                         except (ValueError, OSError, subprocess.CalledProcessError):
                             if completed_scopes:
-                                print(f"Rotation stopped at {current}; completed: {', '.join(completed_scopes)}. Review Bitwarden before retrying.", file=sys.stderr)
+                                print(
+                                    f"Rotation stopped at {current}; completed: {', '.join(completed_scopes)}. Review Bitwarden before retrying.",
+                                    file=sys.stderr,
+                                )
                             else:
-                                print(f"Rotation stopped at {current}; no earlier service was rotated.", file=sys.stderr)
+                                print(
+                                    f"Rotation stopped at {current}; no earlier service was rotated.",
+                                    file=sys.stderr,
+                                )
                             raise
                         completed_scopes.append(current)
                 else:
@@ -508,25 +702,43 @@ def main():
             return 0
         if args.host == "mosk":
             if not sys.stdin.isatty():
-                raise ValueError("Run in a terminal to enter the Galene password privately")
+                raise ValueError(
+                    "Run in a terminal to enter the Galene password privately"
+                )
             password = getpass.getpass("Galene admin password: ")
             if password != getpass.getpass("Repeat password: "):
                 raise ValueError("Passwords do not match")
         output = prepare(args.host, output, password)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        message = str(error) if isinstance(error, ValueError) else "File or key generation failed"
+        message = (
+            str(error)
+            if isinstance(error, ValueError)
+            else "File or key generation failed"
+        )
         print(message, file=sys.stderr)
         return 1
     print(f"Created private files in {output}")
-    print(f"Bitwarden Secure Note pino-vpn-server-{args.host}: use pino-vpn-server-{args.host}.conf as Notes")
+    print(
+        f"Bitwarden Secure Note pino-vpn-server-{args.host}: use pino-vpn-server-{args.host}.conf as Notes"
+    )
     if args.host == "mosk":
-        print("Bitwarden Secure Note pino-galene-mosk-main: use pino-galene-mosk-main.json as Notes")
-    print(f"Bitwarden Secure Notes pino-xray-{args.host} and pino-telemt-{args.host}: use the matching JSON files as Notes")
+        print(
+            "Bitwarden Secure Note pino-galene-mosk-main: use pino-galene-mosk-main.json as Notes"
+        )
+    print(
+        f"Bitwarden Secure Notes pino-xray-{args.host} and pino-telemt-{args.host}: use the matching JSON files as Notes"
+    )
     print("Save the matching -client.txt connection URI as a hidden field in each note")
-    print("VPN has no peers yet; add client public keys and distinct /32 addresses before connecting clients.")
-    print("Copy S1, S2 and H1–H4 to client configs. Default server VPN mode is private.")
+    print(
+        "VPN has no peers yet; add client public keys and distinct /32 addresses before connecting clients."
+    )
+    print(
+        "Copy S1, S2 and H1–H4 to client configs. Default server VPN mode is private."
+    )
     print("Existing SSH keys in Bitwarden are not changed.")
-    print("After saving and checking the Bitwarden notes, delete this output directory.")
+    print(
+        "After saving and checking the Bitwarden notes, delete this output directory."
+    )
     return 0
 
 

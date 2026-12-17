@@ -94,7 +94,17 @@ let
     export WINE=${wine}/bin/wine
     export WINESERVER=${wine}/bin/wineserver
 
-    export PATH=${lib.makeBinPath [ wine offlineWine pkgs.yabridgectl pkgs.coreutils pkgs.bubblewrap pkgs.innoextract pkgs.winetricks ]}:"$PATH"
+    export PATH=${
+      lib.makeBinPath [
+        wine
+        offlineWine
+        pkgs.yabridgectl
+        pkgs.coreutils
+        pkgs.bubblewrap
+        pkgs.innoextract
+        pkgs.winetricks
+      ]
+    }:"$PATH"
     ${builtins.readFile ./scripts/plugins.sh}
 
     prepare

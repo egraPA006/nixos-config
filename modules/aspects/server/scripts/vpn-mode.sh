@@ -19,22 +19,22 @@ external_interface() {
     echo "$external_override"
     return
   fi
-  ip -4 route show default \
-    | awk '$1 == "default" { for (i=1; i<=NF; i++) if ($i == "dev") { print $(i+1); exit } }'
+  ip -4 route show default |
+    awk '$1 == "default" { for (i=1; i<=NF; i++) if ($i == "dev") { print $(i+1); exit } }'
 }
 
 apply_mode() {
   local mode="$1" external
   case "$mode" in
-    private|egress|full)
-      external="$(external_interface)"
-      if [ "$mode" != private ] && [ -z "$external" ]; then
-        echo "Cannot determine the default IPv4 interface; set pino.server.vpn.externalInterface." >&2
-        return 1
-      fi
-      # Replace the rules in one nft transaction: a failed update retains
-      # the previous rules, and mode changes never leave an unfiltered gap.
-      nft -f - <<EOF
+  private | egress | full)
+    external="$(external_interface)"
+    if [ "$mode" != private ] && [ -z "$external" ]; then
+      echo "Cannot determine the default IPv4 interface; set pino.server.vpn.externalInterface." >&2
+      return 1
+    fi
+    # Replace the rules in one nft transaction: a failed update retains
+    # the previous rules, and mode changes never leave an unfiltered gap.
+    nft -f - <<EOF
 add table inet $table
 delete table inet $table
 table inet $table {
@@ -57,9 +57,11 @@ table inet $table {
   }
 }
 EOF
-      sysctl -w net.ipv4.ip_forward=1 >/dev/null
-      ;;
-    *) echo "Invalid VPN mode in $mode_file: $mode" >&2; return 1 ;;
+    sysctl -w net.ipv4.ip_forward=1 >/dev/null
+    ;;
+  *)
+    echo "Invalid VPN mode in $mode_file: $mode" >&2; return 1
+    ;;
   esac
 }
 
@@ -74,36 +76,41 @@ write_mode() {
   replacement="$(mktemp "$state_dir/mode.XXXXXX")"
   cleanup() { rm -f "$replacement"; }
   trap cleanup EXIT INT TERM
-  printf '%s\n' "$mode" > "$replacement"
+  printf '%s\n' "$mode" >"$replacement"
   chmod 0600 "$replacement"
   mv -f "$replacement" "$mode_file"
   trap - EXIT INT TERM
 }
 
 case "$operation" in
-  apply)
-    mode="$(stored_mode)"
-    apply_mode "$mode"
-    echo "VPN mode: $mode"
+apply)
+  mode="$(stored_mode)"
+  apply_mode "$mode"
+  echo "VPN mode: $mode"
+  ;;
+set)
+  case "$requested" in private | egress | full) ;; *)
+    echo "Usage: $0 set <private|egress|full>" >&2; exit 1
     ;;
-  set)
-    case "$requested" in private|egress|full) ;; *) echo "Usage: $0 set <private|egress|full>" >&2; exit 1 ;; esac
-    apply_mode "$requested"
-    write_mode "$requested"
-    echo "VPN mode: $requested"
-    ;;
-  status)
-    mode="$(stored_mode)"
-    echo "Stored mode: $mode"
-    external="$(external_interface || true)"
-    echo "External interface: ${external:-unavailable}"
-    printf 'ip_forward: '
-    sysctl -n net.ipv4.ip_forward
-    nft list table inet $table 2>/dev/null || echo "NAT: disabled"
-    ;;
-  cleanup)
-    cleanup_rules
-    echo "VPN forwarding disabled"
-    ;;
-  *) echo "Usage: $0 <apply|set MODE|status|cleanup>" >&2; exit 1 ;;
+  esac
+  apply_mode "$requested"
+  write_mode "$requested"
+  echo "VPN mode: $requested"
+  ;;
+status)
+  mode="$(stored_mode)"
+  echo "Stored mode: $mode"
+  external="$(external_interface || true)"
+  echo "External interface: ${external:-unavailable}"
+  printf 'ip_forward: '
+  sysctl -n net.ipv4.ip_forward
+  nft list table inet $table 2>/dev/null || echo "NAT: disabled"
+  ;;
+cleanup)
+  cleanup_rules
+  echo "VPN forwarding disabled"
+  ;;
+*)
+  echo "Usage: $0 <apply|set MODE|status|cleanup>" >&2; exit 1
+  ;;
 esac

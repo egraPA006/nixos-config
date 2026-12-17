@@ -6,12 +6,19 @@ SYSTEM_PROFILE="/nix/var/nix/profiles/system"
 HOST_NAME="$(hostname)"
 
 case "${1:-}" in
-  rebuild|rebuild-test|update) [ "$#" -eq 1 ] || { echo "Unexpected arguments for pino os $1." >&2; exit 1; } ;;
-  generation)
-    case "${2:-}" in
-      list|clean) [ "$#" -eq 2 ] || { echo "Unexpected generation arguments." >&2; exit 1; } ;;
-      switch) [ "$#" -ge 2 ] && [ "$#" -le 3 ] || { echo "Usage: pino os generation switch [generation]" >&2; exit 1; } ;;
-    esac ;;
+rebuild | rebuild-test | update) [ "$#" -eq 1 ] || {
+  echo "Unexpected arguments for pino os $1." >&2; exit 1
+} ;;
+generation)
+  case "${2:-}" in
+  list | clean) [ "$#" -eq 2 ] || {
+    echo "Unexpected generation arguments." >&2; exit 1
+  } ;;
+  switch) [ "$#" -ge 2 ] && [ "$#" -le 3 ] || {
+    echo "Usage: pino os generation switch [generation]" >&2; exit 1
+  } ;;
+  esac
+  ;;
 esac
 
 # Git checkout and flake updates belong to the configured user. When invoked
@@ -21,7 +28,6 @@ if [ "$(id -u)" -eq 0 ]; then
   exec "$RUNUSER" -u "$PINO_USER" -- /run/current-system/sw/bin/pino os "$@"
 fi
 
-
 list_generations() {
   sudo nix-env --profile "$SYSTEM_PROFILE" --list-generations
 }
@@ -29,7 +35,6 @@ list_generations() {
 current_generation() {
   list_generations | awk '$NF == "(current)" { print $1; exit }'
 }
-
 
 rollback_os() {
   local generation="${1:-}" old_generation confirmation
@@ -39,7 +44,9 @@ rollback_os() {
     read -r -p "Generation to activate: " generation
   fi
   case "$generation" in
-    ""|*[!0-9]*) echo "Generation must be a number." >&2; return 1 ;;
+  "" | *[!0-9]*)
+    echo "Generation must be a number." >&2; return 1
+    ;;
   esac
   if [ ! -e "$SYSTEM_PROFILE-$generation-link" ]; then
     echo "System generation $generation does not exist." >&2
@@ -106,23 +113,27 @@ gc_os() {
 }
 
 case "${1:-}" in
-  rebuild) nh os switch "$CONFIG_DIR" --hostname "$HOST_NAME" --ask ;;
-  rebuild-test) nh os test "$CONFIG_DIR" --hostname "$HOST_NAME" --ask ;;
-  update) nix flake update --flake "$CONFIG_DIR" ;;
-  generation)
-    case "${2:-}" in
-      list) list_generations ;;
-      switch) rollback_os "${3:-}" ;;
-      clean) gc_os ;;
-      *) echo "Run 'pino os generation help' for usage." >&2; exit 1 ;;
-    esac
+rebuild) nh os switch "$CONFIG_DIR" --hostname "$HOST_NAME" --ask ;;
+rebuild-test) nh os test "$CONFIG_DIR" --hostname "$HOST_NAME" --ask ;;
+update) nix flake update --flake "$CONFIG_DIR" ;;
+generation)
+  case "${2:-}" in
+  list) list_generations ;;
+  switch) rollback_os "${3:-}" ;;
+  clean) gc_os ;;
+  *)
+    echo "Run 'pino os generation help' for usage." >&2; exit 1
     ;;
-  "")
-    echo "pino os — manage the NixOS system"
-    echo
-    echo "  rebuild          Confirm, rebuild, and switch the flake"
-    echo "  update           Update flake.lock without rebuilding"
-    echo "  generation       List, activate, and clean generations"
-    ;;
-  *) echo "pino os: unknown command '$1'" >&2; exit 1 ;;
+  esac
+  ;;
+"")
+  echo "pino os — manage the NixOS system"
+  echo
+  echo "  rebuild          Confirm, rebuild, and switch the flake"
+  echo "  update           Update flake.lock without rebuilding"
+  echo "  generation       List, activate, and clean generations"
+  ;;
+*)
+  echo "pino os: unknown command '$1'" >&2; exit 1
+  ;;
 esac

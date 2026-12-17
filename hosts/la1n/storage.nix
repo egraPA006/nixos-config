@@ -1,7 +1,6 @@
 { ... }:
 {
-  boot.initrd.luks.devices.cryptroot.device =
-    "/dev/disk/by-partlabel/pino-cryptroot";
+  boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-partlabel/pino-cryptroot";
 
   fileSystems."/" = {
     device = "/dev/mapper/cryptroot";

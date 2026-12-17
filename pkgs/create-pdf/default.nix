@@ -1,4 +1,12 @@
-{ stdenvNoCC, python3, wrapGAppsHook4, gobject-introspection, gtk4, libadwaita, poppler_gi }:
+{
+  stdenvNoCC,
+  python3,
+  wrapGAppsHook4,
+  gobject-introspection,
+  gtk4,
+  libadwaita,
+  poppler_gi,
+}:
 
 let
   python = python3.withPackages (ps: [
@@ -13,8 +21,15 @@ stdenvNoCC.mkDerivation {
   pname = "create-pdf";
   version = "1.0";
   dontUnpack = true;
-  nativeBuildInputs = [ wrapGAppsHook4 gobject-introspection ];
-  buildInputs = [ gtk4 libadwaita poppler_gi ];
+  nativeBuildInputs = [
+    wrapGAppsHook4
+    gobject-introspection
+  ];
+  buildInputs = [
+    gtk4
+    libadwaita
+    poppler_gi
+  ];
 
   installPhase = ''
     runHook preInstall

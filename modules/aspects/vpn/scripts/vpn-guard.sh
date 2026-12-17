@@ -15,7 +15,7 @@ apply() {
   # handshake timeout. Plain applications cannot set this socket mark.
   local mark wifi forward_rule=""
   if [ -f /run/pino-vpn-share/wifi ]; then
-    read -r wifi < /run/pino-vpn-share/wifi
+    read -r wifi </run/pino-vpn-share/wifi
     [[ "$wifi" =~ ^[A-Za-z0-9_.-]{1,15}$ ]] || return 1
     forward_rule="iifname \"$wifi\" oifname \"$interface\" accept"
   fi
@@ -46,18 +46,20 @@ EOF
 }
 
 case "${1:-}" in
-  apply) apply "${2:-}" ;;
-  apply-marker)
-    marker=/var/lib/amneziawg/autostart
-    if [ -s "$marker" ]; then
-      interface="$(cat "$marker")"
-      if systemctl is-active --quiet "amneziawg@$interface.service"; then
-        apply "$interface"
-      fi
-    else
-      clear
+apply) apply "${2:-}" ;;
+apply-marker)
+  marker=/var/lib/amneziawg/autostart
+  if [ -s "$marker" ]; then
+    interface="$(cat "$marker")"
+    if systemctl is-active --quiet "amneziawg@$interface.service"; then
+      apply "$interface"
     fi
-    ;;
-  clear) clear ;;
-  *) echo "Usage: $0 <apply INTERFACE|apply-marker|clear>" >&2; exit 1 ;;
+  else
+    clear
+  fi
+  ;;
+clear) clear ;;
+*)
+  echo "Usage: $0 <apply INTERFACE|apply-marker|clear>" >&2; exit 1
+  ;;
 esac

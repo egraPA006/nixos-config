@@ -4,12 +4,18 @@
 
   pino = {
     vpn = {
-      connections = [ "mosk" "halos" ];
+      connections = [
+        "mosk"
+        "halos"
+      ];
       share.wifiInterface = "wlp8s0";
     };
 
     provision.sshKeys = [
-      { item = "pino-ssh-re-1-winlaptop"; target = "${config.pino.user.home}/.ssh/winlaptop"; }
+      {
+        item = "pino-ssh-re-1-winlaptop";
+        target = "${config.pino.user.home}/.ssh/winlaptop";
+      }
     ];
 
     torrent.localDir = "/data/fast/torrent";
@@ -25,9 +31,9 @@
       replacementExe = "${config.pino.guitarPro.localDir}/installs/replacement/GuitarPro.exe";
     };
 
-    artifacts = lib.genAttrs
-      [ "music-full" "guitar-pro" "assetto-corsa" ]
-      (_: { requiredMount = "/data/fast"; });
+    artifacts = lib.genAttrs [ "music-full" "guitar-pro" "assetto-corsa" ] (_: {
+      requiredMount = "/data/fast";
+    });
   };
 
   environment.etc."systemd/sleep.conf.d/nosuspend.conf".text = ''

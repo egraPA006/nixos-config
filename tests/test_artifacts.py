@@ -4,7 +4,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("artifacts", Path(__file__).resolve().parents[1] / "modules/pino/data/data_sync.py")
+spec = importlib.util.spec_from_file_location(
+    "artifacts", Path(__file__).resolve().parents[1] / "modules/pino/data/data_sync.py"
+)
 artifacts = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(artifacts)
 
@@ -31,14 +33,18 @@ class ArtifactTests(unittest.TestCase):
         artifacts.apply(files)
         self.assertEqual((self.target / "setup.exe").read_bytes(), b"installer fixture")
         (self.target / "extra").write_text("keep")
-        self.assertEqual([a["action"] for a in self.restore_plan()[0]["actions"]], ["keep"])
+        self.assertEqual(
+            [a["action"] for a in self.restore_plan()[0]["actions"]], ["keep"]
+        )
         self.assertTrue((self.target / "extra").exists())
 
     def test_conflict_is_planned_before_any_copy(self):
         self.target.mkdir()
         (self.folder / "aaa.exe").write_bytes(b"new")
         (self.target / "setup.exe").write_bytes(b"different")
-        self.assertEqual([a["action"] for a in self.restore_plan()[0]["actions"]], ["add", "replace"])
+        self.assertEqual(
+            [a["action"] for a in self.restore_plan()[0]["actions"]], ["add", "replace"]
+        )
         self.assertFalse((self.target / "aaa.exe").exists())
 
     def test_missing_folder_or_mount(self):

@@ -16,12 +16,14 @@
     enable = true;
   };
 
-  environment.systemPackages = (with pkgs.gnomeExtensions; [
-    appindicator
-    clipboard-history
-    tiling-assistant
-  ]);
-
+  environment.systemPackages = (
+    with pkgs.gnomeExtensions;
+    [
+      appindicator
+      clipboard-history
+      tiling-assistant
+    ]
+  );
 
   environment.gnome.excludePackages = with pkgs; [
     loupe
