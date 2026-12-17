@@ -2,10 +2,11 @@
   config,
   lib,
   pkgs,
+  pinoPackages,
   ...
 }:
 let
-  clashmi = pkgs.callPackage ../../../pkgs/clashmi { };
+  inherit (pinoPackages) clashmi;
   clashmiTmpfiles = pkgs.writeText "clashmi-tmpfiles.conf" ''
     d /var/lib/pino-clashmi 0755 root root -
     C /var/lib/pino-clashmi/${builtins.baseNameOf clashmi} 0755 root root - ${clashmi}/opt/clashmi

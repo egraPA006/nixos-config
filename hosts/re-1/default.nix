@@ -1,6 +1,6 @@
 { den, inputs, ... }:
 {
-  den.hosts.x86_64-linux.re-1.users.egrapa.classes = [ "homeManager" ];
+  den.hosts.x86_64-linux.re-1.users.egrapa = { };
 
   den.aspects.re-1 = {
     includes = with den.aspects; [

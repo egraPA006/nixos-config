@@ -1,6 +1,7 @@
 {
   den,
   inputs,
+  withSystem,
   lib,
   ...
 }:
@@ -26,6 +27,7 @@
       nixos = ../pino;
       includes = [
         ({ host, ... }: {
+          nixos._module.args.pinoPackages = withSystem host.system ({ config, ... }: config.packages);
           nixos.pino.user.name = lib.mkDefault (
             let
               users = builtins.attrValues host.users;

@@ -29,11 +29,13 @@ in
       "workbench.colorTheme" = "Default Dark+";
       "nix.enableLanguageServer" = true;
       "nix.serverPath" = "${pkgs.nixd}/bin/nixd";
+      "nix.serverSettings".nixd.formatting.command = [ "${pkgs.nixfmt}/bin/nixfmt" ];
       "nix.serverSettings".nixd.options.nixos.expr =
         let
           checkout = builtins.toJSON "git+file://${pinoConfigDir}";
           host = builtins.toJSON hostname;
-        in "(builtins.getFlake ${checkout}).nixosConfigurations.${host}.options";
+        in
+        "(builtins.getFlake ${checkout}).nixosConfigurations.${host}.options";
     };
   };
 

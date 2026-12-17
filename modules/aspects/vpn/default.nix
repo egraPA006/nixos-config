@@ -4,6 +4,7 @@
   lib,
   pinoTunnel,
   pinoProvisionSend,
+  pinoPackages,
   ...
 }:
 
@@ -186,35 +187,18 @@ in
         operation="''${2:-}"
         kind="''${3:-}"
         shift 3
-        export PINO_SERVER_SECRETS=${../server/scripts/server-secrets.py}
         export PINO_PROVISION_SEND=${pinoProvisionSend}
-        export PINO_PROXY_SETTINGS=${../../../hosts/mosk/proxies.json}
-        export PINO_HALOS_PROXY_SETTINGS=${../../../hosts/halos/proxies.json}
-        export PATH=${
-          lib.makeBinPath [
-            pkgs.amneziawg-tools
-            pkgs.git
-            pkgs.bitwarden-cli
-          ]
-        }:"$PATH"
+        tools=${pinoPackages.server-secrets}/bin
         if [ "$operation" = add ] && [ "$kind" = awg ] && [ "$#" -eq 2 ] && [ -t 0 ]; then
           read -r -p 'New export directory: ' export_dir
           [ -n "$export_dir" ] || { echo 'An export directory is required.' >&2; exit 1; }
           set -- "$@" "$export_dir"
         fi
         case "$operation:$kind" in
-          list:awg|list:xray) exec ${
-            pkgs.python3.withPackages (p: [ p.bcrypt ])
-          }/bin/python3 ${./scripts/vpn-client.py} --list "$kind" "$@" ;;
-          add:awg) exec ${
-            pkgs.python3.withPackages (p: [ p.bcrypt ])
-          }/bin/python3 ${./scripts/vpn-client.py} "$@" ;;
-          remove:awg) exec ${
-            pkgs.python3.withPackages (p: [ p.bcrypt ])
-          }/bin/python3 ${./scripts/vpn-client.py} --remove "$@" ;;
-          add:xray|remove:xray) exec ${
-            pkgs.python3.withPackages (p: [ p.bcrypt ])
-          }/bin/python3 ${./scripts/xray-client.py} "$operation" "$@" ;;
+          list:awg|list:xray) exec "$tools/pino-vpn-client" --list "$kind" "$@" ;;
+          add:awg) exec "$tools/pino-vpn-client" "$@" ;;
+          remove:awg) exec "$tools/pino-vpn-client" --remove "$@" ;;
+          add:xray|remove:xray) exec "$tools/pino-xray-client" "$operation" "$@" ;;
           *) echo 'Usage: pino vpn users <list|add|remove> <awg|xray> <host> ...' >&2; exit 1 ;;
         esac
       fi

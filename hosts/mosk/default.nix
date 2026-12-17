@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.hosts.x86_64-linux.mosk.users.vincent.classes = [ "homeManager" ];
+  den.hosts.x86_64-linux.mosk.users.vincent = { };
 
   den.aspects.mosk = {
     includes = with den.aspects; [

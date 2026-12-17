@@ -21,6 +21,7 @@
 - When searching for skills, follow symlinks (for example, use `rg --follow`) before concluding a skill is absent.
 - Explain project-facing changes for the future reader: what changes and why. Keep material limitations visible; omit routine implementation history.
 - Prefer small changes. Preserve existing CLI names, backup layouts and host behavior unless the task calls for changing them.
+- Format edited Nix, Shell and Python files with `nix fmt -- <paths>`. Keep unrelated formatting out of focused changes.
 - For nontrivial work, agree on testable milestones and maintain a compact plan and review context in the workspace.
 - Follow the user's validation instructions. Do not add or run tests unless asked. Ask before expensive checks unless already authorized.
 - Check `git diff` and `git diff --check` before finishing. Verify that new files referenced by the Git flake are visible to Git.

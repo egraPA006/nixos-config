@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.hosts.x86_64-linux.halos.users.vincent.classes = [ "homeManager" ];
+  den.hosts.x86_64-linux.halos.users.vincent = { };
 
   den.aspects.halos = {
     includes = with den.aspects; [

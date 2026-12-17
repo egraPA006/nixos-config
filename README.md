@@ -25,6 +25,12 @@ layout, connecting a VPN or restoring saved installers.
 | System installation and disk preparation | `install/` |
 | Package definitions and small VPS installer | `pkgs/` |
 
+`hosts/default.nix` imports each immediate host directory containing a
+`default.nix` and sets Home Manager as the default Den user class. Make new
+host files visible to Git so the flake can discover them. `flake-parts` connects the per-system outputs in `pkgs/default.nix` to Den.
+The desktop and CLI consume the same Clash Mi and server tools as the flake
+through `pinoPackages`. The treefmt module provides `nix fmt` and its check.
+
 Start with `modules/aspects/default.nix` to see which Nix module each aspect
 loads. A directory import loads its `default.nix`. Variants such as
 `music-full` point to a named file like `music/full.nix`. Shell and Python
@@ -475,6 +481,12 @@ and VPN interruption and explicit disconnect with a hotspot client. Check
 recovery from the external disk on the target machine before relying on it.
 
 ## Development and updates
+
+Run `nix fmt` to format Nix, Shell and Python with nixfmt, shfmt and Ruff.
+For a focused edit, pass paths, e.g. `nix fmt -- hosts/re-1/default.nix`.
+VS Code uses nixfmt through nixd on save. The shared rules live in
+`treefmt.nix`. Check formatting without modifying the checkout with
+`nix build --no-link .#checks.x86_64-linux.treefmt`.
 
 From the repository root, enter the C++ development shell with `nix develop .#cpp`.
 

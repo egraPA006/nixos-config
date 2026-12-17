@@ -3,6 +3,7 @@
   lib,
   pkgs,
   pinoProvisionSend,
+  pinoPackages,
   ...
 }:
 {
@@ -31,24 +32,8 @@
             [ "$#" -eq 2 ] && [ "$1" = --reconcile ] || { echo 'Expected --reconcile client,...' >&2; exit 1; }
             extra=("$1" "$2")
           fi
-          export PINO_PROXY_SETTINGS=${../../../hosts/mosk/proxies.json}
-          export PINO_HALOS_PROXY_SETTINGS=${../../../hosts/halos/proxies.json}
-          export PINO_VPN_CLIENT=${../../aspects/vpn/scripts/vpn-client.py}
-          export PINO_SERVER_SECRETS=${../../aspects/server/scripts/server-secrets.py}
           export PINO_PROVISION_SEND=${pinoProvisionSend}
-          export PATH=${
-            lib.makeBinPath [
-              pkgs.amneziawg-tools
-              pkgs.bitwarden-cli
-              pkgs.git
-              pkgs.openssh
-              pkgs.nix
-              pkgs.jq
-            ]
-          }:"$PATH"
-          exec ${
-            pkgs.python3.withPackages (p: [ p.bcrypt ])
-          }/bin/python3 ${../../aspects/server/scripts/server-secrets.py} "$host" --bitwarden --rotate "$scope" --deploy "''${extra[@]}"
+          exec ${lib.getExe pinoPackages.server-secrets} "$host" --bitwarden --rotate "$scope" --deploy "''${extra[@]}"
         '';
       };
       install = {
