@@ -131,7 +131,13 @@ sudo install/install.sh repair <host>
 
 - `pino os`: rebuild/update, generations, populate and diagnostics.
   `rebuild-test` activates temporarily; `provision` installs local Bitwarden credentials.
-- `pino monitor single|dual` (re-1): select HP alone or HP plus the Samsung TV.
+- On re-1, `pino monitor single|dual|tv` selects HP only, both displays or TV only
+  with Super+Ctrl+1/2/3 respectively. HP stays at 100% and the TV at 200%.
+  These shortcuts replace opening new windows for the first three favorites.
+- In dual mode, put the pointer on the destination display and press Super+P.
+  Choose a window with Left/Right or Tab, then press Enter or click to bring it
+  there. Escape cancels. This replaces GNOME's display picker and leaves the
+  display layout intact. The local Pull Window extension targets GNOME Shell 51.
 - `pino music`: launch REAPER on re-1, run NAM with a saved model on la1n, or adjust latency.
 - `pino torrent add <magnet>` (re-1): start Transmission on demand and use its configured download directory.
 - `pino data`: backup and restore using an unlocked disk.

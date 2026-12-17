@@ -1,0 +1,6 @@
+{
+  "uuid": "pull-window@pino",
+  "name": "Pull Window",
+  "description": "Pick a window and bring it to the monitor under the pointer.",
+  "shell-version": ["51"]
+}
