@@ -180,6 +180,19 @@ Installation checks declared hashes and records successful installs. A changed
 post-install hook triggers reinstallation. Link hooks must be repeatable.
 Wine installers run with networking disabled. License activation is manual.
 
+### Game performance
+
+`gaming-full` configures MangoHud in `modules/aspects/gaming/full.nix`.
+In Steam, open the game's Properties → General → Launch Options and enter
+`mangohud %command%`. If launch options already exist, replace only
+`%command%` with `mangohud %command%`. Right Shift + F12 toggles the overlay.
+It shows FPS, average and 1% low FPS, frame time, CPU/GPU usage and
+temperatures where available, RAM and VRAM.
+
+Assetto Corsa setup restores its declared launch options. For a persistent
+overlay, add `mangohud` before `%command%` in `pino.assettoCorsa.launchOptions`
+and keep the existing Proton and Wine settings.
+
 ### Assetto Corsa
 
 Install the game and DLC in Steam, select Proton-GE and launch the original

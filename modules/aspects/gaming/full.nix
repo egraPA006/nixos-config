@@ -4,6 +4,25 @@
   services.udev.packages = [ pkgs.boxflat ];
 
   home-manager.users.${config.pino.user.name} = { lib, ... }: {
+    # Enable per game with "mangohud %command%" in Steam.
+    xdg.configFile."MangoHud/MangoHud.conf".text = ''
+      position=top-left
+      font_size=20
+      background_alpha=0.4
+      toggle_hud=Shift_R+F12
+
+      gpu_stats
+      gpu_temp
+      cpu_stats
+      cpu_temp
+      vram
+      ram
+      fps
+      fps_metrics=avg,0.01
+      frametime
+      frame_timing
+    '';
+
     home.activation.boxflatRulesVersion = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       settings="$HOME/.config/boxflat/settings.yml"
       ${pkgs.coreutils}/bin/mkdir -p -m 0700 "$HOME/.config/boxflat"
