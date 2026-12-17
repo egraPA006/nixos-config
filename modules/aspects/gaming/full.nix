@@ -1,8 +1,11 @@
 { config, pkgs, ... }:
 
 let
-  # Steam passes its original shell arguments, including per-game launch options.
   gameShell = pkgs.writeShellScript "steam-game-shell" ''
+    # Steam can pass a single command string without the shell's -c flag.
+    if [[ $# == 1 ]]; then
+      set -- -c "$1"
+    fi
     exec ${config.programs.gamemode.package}/bin/gamemoderun ${pkgs.mangohud}/bin/mangohud /bin/sh "$@"
   '';
 in
