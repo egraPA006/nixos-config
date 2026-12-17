@@ -1,26 +1,40 @@
 { config, pkgs, ... }:
 
+let
+  # Steam passes its original shell arguments, including per-game launch options.
+  gameShell = pkgs.writeShellScript "steam-game-shell" ''
+    exec ${config.programs.gamemode.package}/bin/gamemoderun ${pkgs.mangohud}/bin/mangohud /bin/sh "$@"
+  '';
+in
 {
   services.udev.packages = [ pkgs.boxflat ];
+  users.users.${config.pino.user.name}.extraGroups = [ "gamemode" ];
 
   home-manager.users.${config.pino.user.name} = { lib, ... }: {
-    # Enable per game with "mangohud %command%" in Steam.
     xdg.configFile."MangoHud/MangoHud.conf".text = ''
       position=top-left
-      font_size=20
+      font_size=23
       background_alpha=0.4
+      no_display
       toggle_hud=Shift_R+F12
 
       gpu_stats
       gpu_temp
+      gpu_core_clock
+      gpu_power
+      throttling_status
       cpu_stats
       cpu_temp
+      cpu_mhz
       vram
       ram
       fps
       fps_metrics=avg,0.01
       frametime
       frame_timing
+      gamemode
+      wine
+      engine_version
     '';
 
     home.activation.boxflatRulesVersion = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
@@ -50,15 +64,15 @@
     };
     extraCompatPackages = with pkgs; [ proton-ge-bin ];
     package = pkgs.steam.override {
-      extraProfile = ''
-        export PROTON_ENABLE_WAYLAND=1
-      '';
+      extraEnv = {
+        PROTON_ENABLE_WAYLAND = "1";
+        STEAM_GAME_LAUNCH_SHELL = "${gameShell}";
+      };
     };
   };
 
-  programs.gamemode = {
-    enableRenice = true;
-  };
+  # GameMode defaults to the performance governor and restores the previous one.
+  programs.gamemode.settings.general.renice = 10;
 
   environment.systemPackages = with pkgs; [
     gamescope-wsi
