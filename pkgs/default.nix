@@ -1,5 +1,8 @@
 { config, inputs, ... }:
 {
+  imports = [ inputs.treefmt-nix.flakeModule ];
+  systems = [ "x86_64-linux" ];
+
   perSystem = { pkgs, inputs', ... }: {
     packages = {
       clashmi = pkgs.callPackage ./clashmi { };

@@ -25,9 +25,12 @@ layout, connecting a VPN or restoring saved installers.
 | System installation and disk preparation | `install/` |
 | Package definitions and small VPS installer | `pkgs/` |
 
-`hosts/default.nix` imports each immediate host directory containing a
-`default.nix` and sets Home Manager as the default Den user class. Make new
-host files visible to Git so the flake can discover them. `flake-parts` connects the per-system outputs in `pkgs/default.nix` to Den.
+`flake.nix` uses `import-tree` to discover `hosts/<host>/default.nix`.
+Each host explicitly imports its own NixOS modules. Make new host files
+visible to Git so the flake can discover them. `modules/aspects/default.nix`
+sets Home Manager as the default Den user class.
+
+`flake-parts` connects the per-system outputs in `pkgs/default.nix` to Den.
 The desktop and CLI consume the same Clash Mi and server tools as the flake
 through `pinoPackages`. The treefmt module provides `nix fmt` and its check.
 

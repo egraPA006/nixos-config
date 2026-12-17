@@ -3,6 +3,7 @@
 
   inputs = {
     den.url = "github:denful/den";
+    import-tree.url = "github:denful/import-tree";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
@@ -26,14 +27,12 @@
 
   outputs =
     inputs:
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [ "x86_64-linux" ];
-      imports = [
-        inputs.den.flakeModule
-        inputs.treefmt-nix.flakeModule
-        ./modules/aspects
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } (
+      # Only directories are filtered. Explicit flake modules always load.
+      inputs.import-tree.match "/[^/]+/default[.]nix" [
+        ./modules/aspects/default.nix
         ./hosts
-        ./pkgs
-      ];
-    };
+        ./pkgs/default.nix
+      ]
+    );
 }
