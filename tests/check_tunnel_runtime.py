@@ -14,7 +14,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("tunnel", ROOT / "scripts/tunnel.py")
+spec = importlib.util.spec_from_file_location("tunnel", ROOT / "modules/aspects/vpn/scripts/tunnel.py")
 tunnel = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tunnel)
 

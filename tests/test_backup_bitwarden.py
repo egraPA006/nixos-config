@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("backup_bitwarden", Path(__file__).resolve().parents[1] / "scripts/backup-bitwarden.py")
+spec = importlib.util.spec_from_file_location("backup_bitwarden", Path(__file__).resolve().parents[1] / "modules/pino/data/backup-bitwarden.py")
 backup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
 

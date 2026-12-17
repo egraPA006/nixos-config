@@ -12,7 +12,7 @@ import unittest
 import zlib
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("vpn_client", Path(__file__).resolve().parents[1] / "scripts/vpn-client.py")
+spec = importlib.util.spec_from_file_location("vpn_client", Path(__file__).resolve().parents[1] / "modules/aspects/vpn/scripts/vpn-client.py")
 client = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client)
 

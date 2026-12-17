@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import bcrypt
 
-spec = importlib.util.spec_from_file_location("server_secrets", Path(__file__).resolve().parents[1] / "scripts/server-secrets.py")
+spec = importlib.util.spec_from_file_location("server_secrets", Path(__file__).resolve().parents[1] / "modules/aspects/server/scripts/server-secrets.py")
 setup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(setup)
 

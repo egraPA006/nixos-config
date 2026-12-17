@@ -8,12 +8,12 @@ in
     user = {
       name = lib.mkOption {
         type = lib.types.str;
-        default = "pino";
         description = "Primary user managed by Pino";
       };
       home = lib.mkOption {
         type = lib.types.str;
-        default = "/home/${cfg.user.name}";
+        readOnly = true;
+        default = config.users.users.${cfg.user.name}.home;
         description = "Home directory of the primary Pino user";
       };
     };

@@ -11,14 +11,14 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("tunnel", ROOT / "scripts/tunnel.py")
+spec = importlib.util.spec_from_file_location("tunnel", ROOT / "modules/aspects/vpn/scripts/tunnel.py")
 tunnel = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tunnel)
 
 
 class TunnelTests(unittest.TestCase):
     def test_rebuild_test_activates_test_not_switch(self):
-        source = (ROOT / "modules/pino/os.sh").read_text().replace("@configDir@", "/fixture").replace("@pinoUser@", "fixture").replace("@runuser@", "/unused")
+        source = (ROOT / "modules/pino/os/os.sh").read_text().replace("@configDir@", "/fixture").replace("@pinoUser@", "fixture").replace("@runuser@", "/unused")
         prefix = 'id() { printf "1000\\n"; }\nhostname() { printf "test-host\\n"; }\nnh() { printf "CALL %s\\n" "$*"; }\n'
         result = subprocess.run(["bash", "-c", prefix + source, "pino", "rebuild-test"],
                                 input="y\n", capture_output=True, text=True)
@@ -32,7 +32,7 @@ class TunnelTests(unittest.TestCase):
             (root / "pino").write_text("#!/bin/sh\nprintf '%s\\n' \"$*\"\n")
             (root / "pino").chmod(0o755)
             env = {**os.environ, "PATH": directory + ":" + os.environ["PATH"]}
-            script = str(ROOT / "modules/pino/vpn.sh")
+            script = str(ROOT / "modules/aspects/vpn/scripts/vpn.sh")
             result = subprocess.run(["bash", script, "server", "mode", "mosk", "full"],
                                     env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0)
@@ -53,7 +53,7 @@ class TunnelTests(unittest.TestCase):
                    "GSETTINGS": str(root / "gsettings"), "PATH": directory + ":" + os.environ["PATH"]}
             marker = root / "config/pino/chromium-proxy"
             for mode in ("chromium", "on", "off"):
-                subprocess.run(["bash", str(ROOT / "modules/pino/vpn.sh"), "split", mode],
+                subprocess.run(["bash", str(ROOT / "modules/aspects/vpn/scripts/vpn.sh"), "split", mode],
                                env=env, check=True, capture_output=True, text=True)
                 self.assertEqual(marker.exists(), mode == "chromium")
             log = (root / "gsettings.log").read_text()
@@ -73,7 +73,7 @@ class TunnelTests(unittest.TestCase):
             marker = root / "config/pino/chromium-proxy"
             marker.parent.mkdir(parents=True)
             marker.touch()
-            result = subprocess.run(["bash", str(ROOT / "modules/pino/vpn.sh"), "split", "off"],
+            result = subprocess.run(["bash", str(ROOT / "modules/aspects/vpn/scripts/vpn.sh"), "split", "off"],
                                     env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(marker.exists())

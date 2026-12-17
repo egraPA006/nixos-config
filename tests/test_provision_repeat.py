@@ -7,7 +7,7 @@ import unittest
 
 class RepeatProvisionTests(unittest.TestCase):
     def provision(self, target, active=True, restart_ok=True):
-        source = (Path(__file__).resolve().parents[1] / "modules/pino/bitwarden.sh").read_text()
+        source = (Path(__file__).resolve().parents[1] / "modules/pino/provision/bitwarden.sh").read_text()
         functions = source.split('operation="${1:-}"', 1)[0].replace("@cmp@", "cmp")
         mock = '''
 stream_note() { printf '%s\\n' 'synthetic fixture'; }

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 
-spec = importlib.util.spec_from_file_location("clashmi_profile", Path(__file__).resolve().parents[1] / "scripts/clashmi-profile.py")
+spec = importlib.util.spec_from_file_location("clashmi_profile", Path(__file__).resolve().parents[1] / "pkgs/clashmi/clashmi-profile.py")
 profile = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(profile)
 

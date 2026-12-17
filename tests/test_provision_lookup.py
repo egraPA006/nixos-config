@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ProvisionLookupTests(unittest.TestCase):
     def lookup(self, records):
-        source = (ROOT / "modules/pino/bitwarden.sh").read_text().split('operation="${1:-}"', 1)[0]
+        source = (ROOT / "modules/pino/provision/bitwarden.sh").read_text().split('operation="${1:-}"', 1)[0]
         mock = '''
 bw() {
   [ "$1" = list ] && [ "$2" = items ] && [ "$3" = --search ] || return 99

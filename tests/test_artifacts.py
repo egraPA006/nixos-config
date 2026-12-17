@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("artifacts", Path(__file__).resolve().parents[1] / "scripts/data_sync.py")
+spec = importlib.util.spec_from_file_location("artifacts", Path(__file__).resolve().parents[1] / "modules/pino/data/data_sync.py")
 artifacts = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(artifacts)
 

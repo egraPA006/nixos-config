@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BootstrapKexecTests(unittest.TestCase):
     def test_low_memory_installer_enables_temporary_swap(self):
-        source = (ROOT / "scripts/server-stage.sh").read_text()
+        source = (ROOT / "install/server-stage.sh").read_text()
         block = source.split("swap_file=/mnt/.pino-install.swap", 1)[1].split('if [ -n "$ssh_key_file" ]', 1)[0]
         script = '''
 set -eu
@@ -29,20 +29,20 @@ swap_file="$SWAP_TEST_ROOT/.pino-install.swap"
         self.assertIn("enabled", result.stdout)
 
     def test_hardware_is_transferred_without_git_mutations(self):
-        source = (ROOT / "modules/pino/bootstrap.sh").read_text()
+        source = (ROOT / "modules/pino/host/bootstrap.sh").read_text()
         self.assertNotIn('git -C "$BOOTSTRAP_CONFIG_DIR" commit', source)
         self.assertNotIn('git -C "$BOOTSTRAP_CONFIG_DIR" push', source)
         self.assertIn('scp_to "$hardware_tmp" "$installer_target:/root/nixos-config/hosts/$host/hardware.nix"', source)
 
     def test_installer_receives_committed_archive_without_downloading_git(self):
-        source = (ROOT / "modules/pino/bootstrap.sh").read_text()
+        source = (ROOT / "modules/pino/host/bootstrap.sh").read_text()
         self.assertIn('git -C "$BOOTSTRAP_CONFIG_DIR" archive --format=tar.gz', source)
         self.assertIn('tar -xzf /tmp/pino-config.tar.gz -C /root/nixos-config', source)
         self.assertNotIn("#git' --command", source)
         self.assertIn("git reset --mixed '$install_revision'", source)
 
     def test_low_installer_memory_aborts_before_disk_changes(self):
-        source = (ROOT / "modules/pino/bootstrap.sh").read_text()
+        source = (ROOT / "modules/pino/host/bootstrap.sh").read_text()
         block = source.split('available_kib="$(ssh_to', 1)[1].split('\necho "Refreshing', 1)[0]
         block = 'available_kib="$(ssh_to' + block
         prefix = 'installer_target=fixture\nssh_to() { printf "%s\\n" "$AVAILABLE"; }\n'
@@ -52,13 +52,13 @@ swap_file="$SWAP_TEST_ROOT/.pino-install.swap"
             self.assertEqual(result.returncode, expected)
 
     def test_provision_runs_on_installed_host(self):
-        source = (ROOT / "modules/pino/bootstrap.sh").read_text()
+        source = (ROOT / "modules/pino/host/bootstrap.sh").read_text()
         self.assertIn('ssh_to -t "$final_target" /run/current-system/sw/bin/pino os provision', source)
         self.assertNotIn("BW_SESSION", source)
 
 
     def run_boot(self, first=0, fallback=0, transport=0, extract=0):
-        source = (ROOT / "modules/pino/bootstrap.sh").read_text()
+        source = (ROOT / "modules/pino/host/bootstrap.sh").read_text()
         block = source.split('  echo "Booting the RAM installer;', 1)[1]
         block = block[block.index("  set +e"):].split("\nfi\n", 1)[0]
         with tempfile.TemporaryDirectory() as directory:

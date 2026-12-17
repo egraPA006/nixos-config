@@ -50,7 +50,7 @@ esac
                          "mkfs.vfat", "mkfs.ext4", "mount", "install"):
                 (binaries / name).symlink_to(stub)
             # Keep all production control flow; substitute only block-device validation.
-            source = (ROOT / "scripts/partition.sh").read_text().replace('[ -b "$disk" ]', '[ -f "$disk" ]')
+            source = (ROOT / "install/partition.sh").read_text().replace('[ -b "$disk" ]', '[ -f "$disk" ]')
             script = root / "partition.sh"
             script.write_text(source)
             args = ["bash", str(script), "re-1"] + (["--keep-data"] if keep else [])

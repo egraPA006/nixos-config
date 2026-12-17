@@ -9,14 +9,14 @@ from unittest.mock import patch
 
 
 def load(name, filename):
-    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / "scripts" / filename)
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / filename)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-populate = load("populate", "populate.py")
-assetto = load("assetto_populate", "assetto-corsa.py")
+populate = load("populate", "modules/pino/os/populate.py")
+assetto = load("assetto_populate", "modules/aspects/assetto-corsa/scripts/assetto-corsa.py")
 
 
 class PopulateTests(unittest.TestCase):

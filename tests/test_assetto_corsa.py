@@ -7,7 +7,7 @@ from unittest.mock import patch
 import zipfile
 
 
-spec = importlib.util.spec_from_file_location("assetto", Path(__file__).resolve().parents[1] / "scripts/assetto-corsa.py")
+spec = importlib.util.spec_from_file_location("assetto", Path(__file__).resolve().parents[1] / "modules/aspects/assetto-corsa/scripts/assetto-corsa.py")
 assetto = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(assetto)
 

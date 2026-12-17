@@ -8,7 +8,7 @@ import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("proxy_config", ROOT / "scripts/proxy-config.py")
+spec = importlib.util.spec_from_file_location("proxy_config", ROOT / "modules/aspects/server/scripts/proxy-config.py")
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 
@@ -57,7 +57,7 @@ class ProxyConfigTests(unittest.TestCase):
             output = root / "config"
             settings.write_text(json.dumps({"port": 10080, "path": "/pino-xhttp"}))
             credentials.write_text(json.dumps({"users": {"owner": UUID}}))
-            command = [sys.executable, str(ROOT / "scripts/proxy-config.py"), "xray",
+            command = [sys.executable, str(ROOT / "modules/aspects/server/scripts/proxy-config.py"), "xray",
                        str(settings), str(credentials), str(output)]
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0)

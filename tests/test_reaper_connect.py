@@ -4,7 +4,7 @@ import subprocess
 import unittest
 
 
-spec = importlib.util.spec_from_file_location("connect", Path(__file__).resolve().parents[1] / "scripts/reaper-connect.py")
+spec = importlib.util.spec_from_file_location("connect", Path(__file__).resolve().parents[1] / "modules/aspects/music/scripts/reaper-connect.py")
 connect = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(connect)
 

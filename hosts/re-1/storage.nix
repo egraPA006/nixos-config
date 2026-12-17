@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 {
   fileSystems."/" = {
     device = "/dev/disk/by-label/pino-root";
@@ -23,6 +23,11 @@
     fsType = "ext4";
     options = [ "noatime" "nofail" "x-systemd.device-timeout=5s" ];
   };
+
+  systemd.tmpfiles.rules = [
+    "z /data/fast 0755 ${config.pino.user.name} users -"
+    "z /data/slow 0755 ${config.pino.user.name} users -"
+  ];
 
   swapDevices = [ ];
 }

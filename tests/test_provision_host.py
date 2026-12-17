@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ProvisionHostTests(unittest.TestCase):
     def run_host(self, *args, missing=""):
-        source = (ROOT / "modules/pino/bitwarden.sh").read_text()
+        source = (ROOT / "modules/pino/provision/bitwarden.sh").read_text()
         source = source.replace("@configDir@", "/fixture")
         source = source.replace("@declaredCount@", "0")
         source = source.replace("@declaredSecrets@", ":").replace("@afterDeclared@", ":")

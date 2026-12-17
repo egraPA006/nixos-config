@@ -1,18 +1,23 @@
-{ config, ... }:
-
+{ den, ... }:
 {
-  imports = [
-    ./hardware.nix
-    ./storage.nix
-    ../../configurations/server
-    ../../modules/boot/grub-bios.nix
-  ];
+  den.hosts.x86_64-linux.mosk.users.vincent.classes = [ "homeManager" ];
 
-  networking.hostName = "mosk";
+  den.aspects.mosk = {
+    includes = with den.aspects; [
+      server
+      grub-bios
 
-  system.stateVersion = "25.05";
-  pino.server = {
-    domain = "egrapa.com";
-    acmeEmail = "admin@egrapa.com";
-  } // builtins.fromJSON (builtins.readFile ../../resources/mosk-proxies.json);
+      server-vpn
+      server-web
+      server-galene
+      server-xray
+      server-telemt
+    ];
+
+    nixos.imports = [
+      ./configuration.nix
+      ./hardware.nix
+      ./storage.nix
+    ];
+  };
 }

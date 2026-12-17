@@ -17,7 +17,7 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("proxy", ROOT / "scripts/proxy-config.py")
+spec = importlib.util.spec_from_file_location("proxy", ROOT / "modules/aspects/server/scripts/proxy-config.py")
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 
