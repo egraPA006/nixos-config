@@ -70,6 +70,10 @@
       includes = [ den.aspects.gaming-lite ];
       nixos = ./gaming/full.nix;
     };
+    simracing = {
+      includes = [ den.aspects.gaming-full ];
+      nixos = ./simracing;
+    };
     assetto-corsa = {
       includes = [ den.aspects.gaming-full ];
       nixos = ./assetto-corsa;

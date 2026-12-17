@@ -136,6 +136,13 @@ erases the entire device and creates LUKS2 with ext4.
 - **Assetto Corsa** — Install the game and DLC, launch once with Proton-GE,
   then quit Steam before `pino os populate`. Select the game folder and AppID
   starter in Content Manager. Back up compatdata/244210 and the Documents target.
+- **MOZA R5 with stock ES on re-1** — Park and quit Boxflat before using
+  `pino wheel street` (EVO 1080°), `gt` (AC 900°), `drift` (AC 900°) or
+  `rally` (540°). Match the steering lock in the game manually. `pino wheel list`
+  works offline. `pino wheel status` reads the base. Switching enables hands-off
+  protection with ES inertia 1550 and preserves torque and game FFB strength.
+  Activation only prepares writable **Pino R5** presets in Boxflat. Local edits
+  are preserved there. The CLI uses the [declared profiles](modules/aspects/simracing/default.nix).
 - **Music** — In REAPER select JACK, two inputs and outputs, mono Input 2
   and record monitoring for the Scarlett Solo. `pino music latency 64` changes
   the whole PipeWire graph. Use `auto` to reset. On la1n use `pino music nam Clean`.

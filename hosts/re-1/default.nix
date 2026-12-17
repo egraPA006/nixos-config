@@ -19,6 +19,7 @@
 
       # Gaming
       gaming-full
+      simracing
       assetto-corsa
 
       # Music
